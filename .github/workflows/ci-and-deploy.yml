@@ -1,0 +1,89 @@
+name: CI and Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  backend-dotnet-test:
+    name: .NET 10 CRDT Engine & API Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore solution
+        run: dotnet restore services/crdt-relay-dotnet/FoundryCrdt.sln
+
+      - name: Build and test (Release, warnings as errors)
+        run: dotnet test services/crdt-relay-dotnet/FoundryCrdt.sln -c Release --no-restore --verbosity normal
+
+  frontend-test-and-build:
+    name: TypeScript Twin Tests & Vite Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/foundry-workbench/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web/foundry-workbench
+        run: npm ci
+
+      - name: Run Vitest CRDT parity suite
+        working-directory: web/foundry-workbench
+        run: npm test
+
+      - name: Typecheck and build production bundle
+        working-directory: web/foundry-workbench
+        run: npm run build
+
+      - name: Prepare SPA fallback 404.html
+        working-directory: web/foundry-workbench
+        run: cp dist/index.html dist/404.html
+
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/foundry-workbench/dist
+
+  deploy-pages:
+    name: Deploy Workbench to GitHub Pages
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend-dotnet-test, frontend-test-and-build]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

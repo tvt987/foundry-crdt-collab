@@ -1,0 +1,21 @@
+# .NET build outputs
+bin/
+obj/
+*.user
+*.suo
+*.cache
+.vs/
+TestResults/
+
+# Node / Frontend
+node_modules/
+web/foundry-workbench/dist/
+web/foundry-workbench/.vite/
+*.tsbuildinfo
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.local

@@ -1,0 +1,138 @@
+using System.Text.Json.Serialization;
+using FoundryCrdt.Api.Contracts;
+using FoundryCrdt.Core.Cluster;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod());
+});
+
+var app = builder.Build();
+app.UseCors();
+
+app.MapGet("/health", () => Results.Ok(new HealthResponse(
+    Service: "foundry-crdt-relay",
+    Status: "healthy",
+    Version: "1.0.0",
+    Engine: "RGA+LWW-Element-Set+HLC/VC",
+    TimestampUtc: DateTimeOffset.UtcNow)));
+
+app.MapPost("/api/v1/crdt/simulate-partition", (SimulatePartitionRequest? request) =>
+{
+    var req = request ?? new SimulatePartitionRequest();
+    var cluster = new SplitBrainCluster();
+
+    if (!string.IsNullOrEmpty(req.BaselineText))
+    {
+        var baseOps = cluster.Saigon.LocalInsertText(0, req.BaselineText, 1_770_000_000_100L);
+        var spatialOps = new[]
+        {
+            cluster.Saigon.LocalUpsertSpatial("NODE-GATEWAY", 60, 50, 170, 68, "API Gateway", "#3730A3", 1_770_000_000_200L),
+            cluster.Saigon.LocalUpsertSpatial("NODE-LEDGER", 290, 50, 170, 68, "CRDT Relay", "#059669", 1_770_000_000_220L)
+        };
+        cluster.PropagateIfConnected("SGN", [.. baseOps, .. spatialOps]);
+    }
+    else
+    {
+        cluster.SeedBaselineBlueprint();
+    }
+
+    cluster.SeverAllLinks();
+
+    var sgnPrefix = req.SaigonInsertPrefix ?? "[SGN] ";
+    var tyoPrefix = req.TokyoInsertPrefix ?? "[TYO] ";
+    var sfoPrefix = req.SanFranciscoInsertPrefix ?? "[SFO] ";
+
+    cluster.Saigon.LocalInsertText(0, sgnPrefix, 1_770_000_010_000L);
+    cluster.Saigon.LocalMoveSpatial("NODE-GATEWAY", 95, 72, 1_770_000_010_100L);
+
+    cluster.Tokyo.LocalInsertText(0, tyoPrefix, 1_770_000_010_005L);
+    cluster.Tokyo.LocalRenameSpatial("NODE-GATEWAY", "APAC Ingress GW", 1_770_000_010_120L);
+
+    cluster.SanFrancisco.LocalInsertText(0, sfoPrefix, 1_770_000_010_010L);
+    cluster.SanFrancisco.LocalStyleSpatial("NODE-GATEWAY", "#DC2626", 200, 76, 1_770_000_010_140L);
+
+    var diverged = cluster.GetSnapshot();
+    ClusterConvergenceSnapshot? converged = req.HealAfterDivergence
+        ? cluster.HealAndConverge()
+        : null;
+
+    var allOps = cluster.CollectAllUniqueOperations();
+    return Results.Ok(new SimulatePartitionResponse(
+        DivergedSnapshot: diverged,
+        ConvergedSnapshot: converged,
+        AllOperations: allOps,
+        PartitionDivergedAsExpected: !diverged.Converged,
+        PostHealConverged: converged?.Converged ?? false));
+});
+
+app.MapPost("/api/v1/crdt/merge-ops", (MergeOpsRequest request) =>
+{
+    if (request.Operations is null)
+    {
+        return Results.BadRequest(new { error = "Operations list is required." });
+    }
+
+    var targetId = string.IsNullOrWhiteSpace(request.TargetReplicaId) ? "RELAY-NODE" : request.TargetReplicaId;
+    var replica = new CrdtReplica(targetId, $"{targetId}-Relay");
+    var applied = replica.ApplyBatch(request.Operations);
+    var ignored = request.Operations.Count - applied;
+
+    return Results.Ok(new MergeOpsResponse(
+        OperationsReceived: request.Operations.Count,
+        OperationsNewlyApplied: applied,
+        DuplicateOpsIgnored: ignored,
+        ResultingSnapshot: replica.GetSnapshot()));
+});
+
+app.MapPost("/api/v1/crdt/gc-tombstones", (GcTombstonesRequest request) =>
+{
+    if (request.Operations is null)
+    {
+        return Results.BadRequest(new { error = "Operations list is required." });
+    }
+
+    var replica = new CrdtReplica("GC-ENGINE", "Tombstone-GC");
+    replica.ApplyBatch(request.Operations);
+
+    var horizon = request.ExplicitStabilityHorizon ?? replica.LamportClock;
+    var hashBefore = replica.ComputeCanonicalStateDigest();
+    var report = replica.Rga.CollectTombstones(horizon);
+    var hashAfter = replica.ComputeCanonicalStateDigest();
+
+    return Results.Ok(new GcTombstonesResponse(
+        StabilityHorizon: horizon,
+        StateHashBeforeGc: hashBefore,
+        StateHashAfterGc: hashAfter,
+        StateHashPreserved: hashBefore == hashAfter,
+        Report: report,
+        VisibleText: replica.Rga.GetVisibleText()));
+});
+
+app.MapPost("/api/v1/crdt/verify-sec", (VerifySecRequest? request) =>
+{
+    var req = request ?? new VerifySecRequest(UseDefaultPartitionScenario: true);
+    var ops = req.Operations;
+
+    if (ops is null || ops.Count == 0 || req.UseDefaultPartitionScenario)
+    {
+        var cluster = new SplitBrainCluster();
+        cluster.RunDivergentPartitionScenario();
+        ops = cluster.CollectAllUniqueOperations();
+    }
+
+    var result = SecProofVerifier.VerifyOperations(ops);
+    return Results.Ok(result);
+});
+
+app.Run();
+
+public partial class Program;

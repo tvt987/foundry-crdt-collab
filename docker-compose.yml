@@ -1,0 +1,29 @@
+services:
+  crdt-relay:
+    build:
+      context: ./services/crdt-relay-dotnet
+      dockerfile: Dockerfile
+    container_name: foundry-crdt-relay
+    ports:
+      - "8080:8080"
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  foundry-workbench:
+    image: node:22-alpine
+    container_name: foundry-workbench-dev
+    working_dir: /workspace
+    volumes:
+      - ./web/foundry-workbench:/workspace
+    command: sh -c "npm ci && npm run build && npm run preview -- --host 0.0.0.0 --port 4173"
+    ports:
+      - "4173:4173"
+    depends_on:
+      - crdt-relay

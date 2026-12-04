@@ -1,0 +1,352 @@
+openapi: 3.1.0
+info:
+  title: Foundry CRDT Relay API
+  version: 1.0.0
+  description: >-
+    Local-First Multiplayer CRDT Relay Engine implementing RGA Sequence CRDT,
+    LWW-Element-Set + LWW-Register Spatial Map, Hybrid Logical Clocks (HLC),
+    Vector Clocks, 3-Replica Split-Brain Partition Simulation, Safe Causal Tombstone GC,
+    and Strong Eventual Consistency (SEC) 6-Permutation Verification.
+  license:
+    name: MIT
+servers:
+  - url: http://localhost:8080
+    description: Local .NET 10 CRDT Relay
+paths:
+  /health:
+    get:
+      summary: Service health and engine metadata
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /api/v1/crdt/simulate-partition:
+    post:
+      summary: Simulate 3-replica split-brain divergence (SGN, TYO, SFO) and optional gossip heal
+      operationId: simulatePartition
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulatePartitionRequest'
+      responses:
+        '200':
+          description: Diverged and post-heal converged snapshots with SHA-256 digests
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulatePartitionResponse'
+
+  /api/v1/crdt/merge-ops:
+    post:
+      summary: Idempotently merge a batch of CRDT operations into a target replica
+      operationId: mergeOperations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeOpsRequest'
+      responses:
+        '200':
+          description: Operations merged with deduplication statistics and resulting canonical digest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergeOpsResponse'
+        '400':
+          description: Missing operations payload
+
+  /api/v1/crdt/gc-tombstones:
+    post:
+      summary: Execute safe causal stability tombstone garbage collection and verify SHA-256 invariance
+      operationId: gcTombstones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GcTombstonesRequest'
+      responses:
+        '200':
+          description: Tombstone GC report with before/after SHA-256 digest verification
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GcTombstonesResponse'
+        '400':
+          description: Missing operations payload
+
+  /api/v1/crdt/verify-sec:
+    post:
+      summary: Mathematically verify Strong Eventual Consistency across all 6 replica permutations, reverse stream, and duplicate replay
+      operationId: verifySec
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifySecRequest'
+      responses:
+        '200':
+          description: 8-way SEC proof matrix with canonical SHA-256 digest
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecVerificationResult'
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [service, status, version, engine, timestampUtc]
+      properties:
+        service: { type: string }
+        status: { type: string }
+        version: { type: string }
+        engine: { type: string }
+        timestampUtc: { type: string, format: date-time }
+
+    HlcTimestamp:
+      type: object
+      required: [physicalMs, logical, replicaId]
+      properties:
+        physicalMs: { type: integer, format: int64 }
+        logical: { type: integer, format: int32 }
+        replicaId: { type: string }
+
+    CrdtOperation:
+      type: object
+      required: [opId, replicaId, lamport, hlc, vectorClockSnapshot, parentOpIds, kind]
+      properties:
+        opId: { type: string, example: '12@SGN' }
+        replicaId: { type: string, example: 'SGN' }
+        lamport: { type: integer, format: int64 }
+        hlc: { $ref: '#/components/schemas/HlcTimestamp' }
+        vectorClockSnapshot:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        parentOpIds:
+          type: array
+          items: { type: string }
+        kind:
+          type: string
+          enum:
+            - RgaInsert
+            - RgaDelete
+            - SpatialUpsert
+            - SpatialMove
+            - SpatialRename
+            - SpatialStyle
+            - SpatialRemove
+        originLeftId: { type: ['string', 'null'] }
+        charValue: { type: ['string', 'null'] }
+        targetNodeId: { type: ['string', 'null'] }
+        elementId: { type: ['string', 'null'] }
+        x: { type: ['number', 'null'] }
+        y: { type: ['number', 'null'] }
+        width: { type: ['number', 'null'] }
+        height: { type: ['number', 'null'] }
+        label: { type: ['string', 'null'] }
+        fill: { type: ['string', 'null'] }
+
+    SpatialElementSnapshot:
+      type: object
+      required: [id, x, y, width, height, label, fill, addedAt, lastModifiedAt]
+      properties:
+        id: { type: string }
+        x: { type: number }
+        y: { type: number }
+        width: { type: number }
+        height: { type: number }
+        label: { type: string }
+        fill: { type: string }
+        addedAt: { $ref: '#/components/schemas/HlcTimestamp' }
+        lastModifiedAt: { $ref: '#/components/schemas/HlcTimestamp' }
+
+    ReplicaSnapshot:
+      type: object
+      required:
+        - replicaId
+        - displayName
+        - lamportClock
+        - hlc
+        - vectorClock
+        - visibleText
+        - rgaTotalNodes
+        - rgaLiveNodes
+        - rgaTombstones
+        - rgaEstimatedBytes
+        - spatialElements
+        - spatialTombstones
+        - appliedOpCount
+        - stateHash
+      properties:
+        replicaId: { type: string }
+        displayName: { type: string }
+        lamportClock: { type: integer, format: int64 }
+        hlc: { $ref: '#/components/schemas/HlcTimestamp' }
+        vectorClock:
+          type: object
+          additionalProperties: { type: integer, format: int64 }
+        visibleText: { type: string }
+        rgaTotalNodes: { type: integer }
+        rgaLiveNodes: { type: integer }
+        rgaTombstones: { type: integer }
+        rgaEstimatedBytes: { type: integer }
+        spatialElements:
+          type: array
+          items: { $ref: '#/components/schemas/SpatialElementSnapshot' }
+        spatialTombstones: { type: integer }
+        appliedOpCount: { type: integer }
+        stateHash: { type: string, description: '64-character lowercase SHA-256 hex digest' }
+
+    GossipSyncArc:
+      type: object
+      required: [fromReplica, toReplica, opsTransferred, round]
+      properties:
+        fromReplica: { type: string }
+        toReplica: { type: string }
+        opsTransferred: { type: integer }
+        round: { type: integer, format: int64 }
+
+    ClusterConvergenceSnapshot:
+      type: object
+      required: [partitioned, activeLinks, converged, replicas, syncArcs, totalUniqueOps, stabilityHorizon]
+      properties:
+        partitioned: { type: boolean }
+        activeLinks:
+          type: object
+          additionalProperties: { type: boolean }
+        converged: { type: boolean }
+        convergedHash: { type: ['string', 'null'] }
+        replicas:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/ReplicaSnapshot' }
+        syncArcs:
+          type: array
+          items: { $ref: '#/components/schemas/GossipSyncArc' }
+        totalUniqueOps: { type: integer }
+        stabilityHorizon: { type: integer, format: int64 }
+
+    SimulatePartitionRequest:
+      type: object
+      properties:
+        baselineText: { type: ['string', 'null'] }
+        saigonInsertPrefix: { type: ['string', 'null'] }
+        tokyoInsertPrefix: { type: ['string', 'null'] }
+        sanFranciscoInsertPrefix: { type: ['string', 'null'] }
+        healAfterDivergence: { type: boolean, default: true }
+
+    SimulatePartitionResponse:
+      type: object
+      required: [divergedSnapshot, allOperations, partitionDivergedAsExpected, postHealConverged]
+      properties:
+        divergedSnapshot: { $ref: '#/components/schemas/ClusterConvergenceSnapshot' }
+        convergedSnapshot: { $ref: '#/components/schemas/ClusterConvergenceSnapshot' }
+        allOperations:
+          type: array
+          items: { $ref: '#/components/schemas/CrdtOperation' }
+        partitionDivergedAsExpected: { type: boolean }
+        postHealConverged: { type: boolean }
+
+    MergeOpsRequest:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          items: { $ref: '#/components/schemas/CrdtOperation' }
+        targetReplicaId: { type: ['string', 'null'] }
+
+    MergeOpsResponse:
+      type: object
+      required: [operationsReceived, operationsNewlyApplied, duplicateOpsIgnored, resultingSnapshot]
+      properties:
+        operationsReceived: { type: integer }
+        operationsNewlyApplied: { type: integer }
+        duplicateOpsIgnored: { type: integer }
+        resultingSnapshot: { $ref: '#/components/schemas/ReplicaSnapshot' }
+
+    RgaGcReport:
+      type: object
+      required:
+        - stabilityHorizon
+        - tombstonesBefore
+        - tombstonesPruned
+        - tombstonesRemaining
+        - structuralBridgesRetained
+        - bytesReclaimed
+      properties:
+        stabilityHorizon: { type: integer, format: int64 }
+        tombstonesBefore: { type: integer }
+        tombstonesPruned: { type: integer }
+        tombstonesRemaining: { type: integer }
+        structuralBridgesRetained: { type: integer }
+        bytesReclaimed: { type: integer }
+
+    GcTombstonesRequest:
+      type: object
+      required: [operations]
+      properties:
+        operations:
+          type: array
+          items: { $ref: '#/components/schemas/CrdtOperation' }
+        explicitStabilityHorizon: { type: ['integer', 'null'], format: int64 }
+
+    GcTombstonesResponse:
+      type: object
+      required: [stabilityHorizon, stateHashBeforeGc, stateHashAfterGc, stateHashPreserved, report, visibleText]
+      properties:
+        stabilityHorizon: { type: integer, format: int64 }
+        stateHashBeforeGc: { type: string }
+        stateHashAfterGc: { type: string }
+        stateHashPreserved: { type: boolean }
+        report: { $ref: '#/components/schemas/RgaGcReport' }
+        visibleText: { type: string }
+
+    VerifySecRequest:
+      type: object
+      properties:
+        operations:
+          type: ['array', 'null']
+          items: { $ref: '#/components/schemas/CrdtOperation' }
+        useDefaultPartitionScenario: { type: boolean, default: false }
+
+    PermutationProofEntry:
+      type: object
+      required: [orderLabel, operationsApplied, stateHash, visibleText, liveSpatialCount, matchesCanonical]
+      properties:
+        orderLabel: { type: string }
+        operationsApplied: { type: integer }
+        stateHash: { type: string }
+        visibleText: { type: string }
+        liveSpatialCount: { type: integer }
+        matchesCanonical: { type: boolean }
+
+    SecVerificationResult:
+      type: object
+      required:
+        - allPermutationsConverged
+        - idempotenceVerified
+        - reverseOrderVerified
+        - canonicalStateHash
+        - canonicalVisibleText
+        - totalOperationsVerified
+        - permutations
+      properties:
+        allPermutationsConverged: { type: boolean }
+        idempotenceVerified: { type: boolean }
+        reverseOrderVerified: { type: boolean }
+        canonicalStateHash: { type: string }
+        canonicalVisibleText: { type: string }
+        totalOperationsVerified: { type: integer }
+        permutations:
+          type: array
+          items: { $ref: '#/components/schemas/PermutationProofEntry' }

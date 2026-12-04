@@ -66,3 +66,17 @@ public sealed record DeltaBenchmarkResponse(
     string SchemaVersion,
     DeltaBandwidthBenchmarkResult BandwidthBenchmark,
     ChaosNetworkProofResult? ChaosNetworkProof);
+
+public sealed record TreeMoveRequest(
+    string? Scenario = "cycle-race",
+    bool HealAfterRace = true,
+    bool VerifyAllPermutations = true,
+    List<MoveTreeOperation>? CustomOperations = null);
+
+public sealed record TreeMoveResponse(
+    string SchemaVersion,
+    string Scenario,
+    MoveTreeClusterSnapshot? DivergedSnapshot,
+    MoveTreeClusterSnapshot ConvergedSnapshot,
+    List<MoveTreeOperation> AllOperations,
+    MoveTreeVerificationResult? PermutationProof);

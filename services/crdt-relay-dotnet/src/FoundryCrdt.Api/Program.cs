@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using FoundryCrdt.Api.Contracts;
 using FoundryCrdt.Core.Cluster;
+using FoundryCrdt.Core.Crdt;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,8 +22,8 @@ app.UseCors();
 app.MapGet("/health", () => Results.Ok(new HealthResponse(
     Service: "foundry-crdt-relay",
     Status: "healthy",
-    Version: "2.0.0",
-    Engine: "RGA+LWW-Element-Set+HLC/VC+DeltaAntiEntropy",
+    Version: "3.0.0",
+    Engine: "RGA+LWW-Element-Set+HLC/VC+DeltaAntiEntropy+KleppmannMoveTree",
     TimestampUtc: DateTimeOffset.UtcNow)));
 
 app.MapPost("/api/v1/crdt/simulate-partition", (SimulatePartitionRequest? request) =>
@@ -181,6 +182,61 @@ app.MapPost("/api/v1/crdt/delta-benchmark", (DeltaBenchmarkRequest? request) =>
         SchemaVersion: "foundry.crdt.delta-benchmark.v2",
         BandwidthBenchmark: benchmark,
         ChaosNetworkProof: chaosProof));
+});
+
+app.MapPost("/api/v1/crdt/tree-move", (TreeMoveRequest? request) =>
+{
+    var req = request ?? new TreeMoveRequest();
+    var scenario = string.IsNullOrWhiteSpace(req.Scenario) ? "cycle-race" : req.Scenario.Trim().ToLowerInvariant();
+
+    var engine = new MoveTreeCrdtEngine();
+    MoveTreeClusterSnapshot? diverged = null;
+    MoveTreeClusterSnapshot finalSnap;
+    List<MoveTreeOperation> allOps;
+
+    if (req.CustomOperations is { Count: > 0 })
+    {
+        scenario = "custom";
+        foreach (var id in MoveTreeCrdtEngine.DefaultReplicaIds)
+        {
+            engine.GetReplica(id).ApplyBatch(req.CustomOperations);
+        }
+
+        allOps = engine.CollectAllUniqueMoves();
+        finalSnap = engine.GetSnapshot();
+    }
+    else
+    {
+        switch (scenario)
+        {
+            case "cycle-race":
+                diverged = engine.FireConcurrentCycleRace(healImmediately: false);
+                break;
+            case "three-way-ring":
+                diverged = engine.FireThreeWayRingRace(healImmediately: false);
+                break;
+            default:
+                return Results.BadRequest(new
+                {
+                    error = $"Unsupported scenario '{scenario}'. Expected 'cycle-race' or 'three-way-ring'."
+                });
+        }
+
+        finalSnap = req.HealAfterRace ? engine.HealAndConverge() : diverged;
+        allOps = engine.CollectAllUniqueMoves();
+    }
+
+    var proof = req.VerifyAllPermutations
+        ? MoveTreeCrdtEngine.VerifyAllPermutations(allOps)
+        : null;
+
+    return Results.Ok(new TreeMoveResponse(
+        SchemaVersion: "foundry.crdt.move-tree.v3",
+        Scenario: scenario,
+        DivergedSnapshot: diverged,
+        ConvergedSnapshot: finalSnap,
+        AllOperations: allOps,
+        PermutationProof: proof));
 });
 
 app.Run();

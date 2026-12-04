@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
   title: Foundry CRDT Relay API
-  version: 2.0.0
+  version: 3.0.0
   description: >-
     Local-First Multiplayer CRDT Relay Engine implementing RGA Sequence CRDT,
     LWW-Element-Set + LWW-Register Spatial Map, Hybrid Logical Clocks (HLC),
     Vector Clocks, 3-Replica Split-Brain Partition Simulation, Safe Causal Tombstone GC,
-    Strong Eventual Consistency (SEC) 6-Permutation Verification, and v2.0 Merkle-Clock
-    Delta-State Anti-Entropy Bandwidth Benchmarking & Chaotic WAN Convergence Proofs.
+    Strong Eventual Consistency (SEC) 6-Permutation Verification, v2.0 Merkle-Clock
+    Delta-State Anti-Entropy Benchmarking & Chaotic WAN Proofs, and v3.0 Kleppmann
+    Cycle-Free Move-Tree CRDT with Causal Undo/Redo Log-Replay.
   license:
     name: MIT
 servers:
@@ -121,6 +122,26 @@ paths:
                 $ref: '#/components/schemas/DeltaBenchmarkResponse'
         '400':
           description: Invalid churnRate, replicaCount, or operationCounts parameter
+
+  /api/v1/crdt/tree-move:
+    post:
+      summary: Execute Kleppmann Cycle-Free Move-Tree CRDT concurrent reparenting race (A->B vs B->A or 3-way ring) and prove acyclic SHA-256 convergence across all 8 permutations
+      operationId: executeTreeMove
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TreeMoveRequest'
+      responses:
+        '200':
+          description: Diverged and post-heal acyclic converged Move-Tree snapshots with undo/redo log trace and 8-way permutation proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TreeMoveResponse'
+        '400':
+          description: Unsupported Move-Tree scenario name
 
 components:
   schemas:
@@ -501,4 +522,143 @@ components:
         chaosNetworkProof:
           oneOf:
             - $ref: '#/components/schemas/ChaosNetworkProofResult'
+            - type: 'null'
+
+    MoveTreeOperation:
+      type: object
+      required: [opId, lamport, replicaId, parentId, label, childId]
+      properties:
+        opId: { type: string, example: '10@SGN' }
+        lamport: { type: integer, format: int64 }
+        replicaId: { type: string, example: 'SGN' }
+        parentId: { type: string, example: 'NODE-B' }
+        label: { type: string, example: 'Module A // Ingress' }
+        childId: { type: string, example: 'NODE-A' }
+
+    MoveTreeNode:
+      type: object
+      required: [nodeId, parentId, label]
+      properties:
+        nodeId: { type: string }
+        parentId: { type: string }
+        label: { type: string }
+
+    MoveTreeLogEntry:
+      type: object
+      required: [operation, applied]
+      properties:
+        operation: { $ref: '#/components/schemas/MoveTreeOperation' }
+        oldParentId: { type: ['string', 'null'] }
+        oldLabel: { type: ['string', 'null'] }
+        applied: { type: boolean }
+        skipReason: { type: ['string', 'null'], example: 'CYCLE_PREVENTED' }
+
+    MoveTreeReplicaSnapshot:
+      type: object
+      required:
+        - replicaId
+        - displayName
+        - lamportClock
+        - isAcyclic
+        - nodeCount
+        - appliedMoves
+        - skippedCycleMoves
+        - totalUndoOps
+        - totalRedoOps
+        - treeHash
+        - nodes
+        - log
+      properties:
+        replicaId: { type: string }
+        displayName: { type: string }
+        lamportClock: { type: integer, format: int64 }
+        isAcyclic: { type: boolean }
+        nodeCount: { type: integer }
+        appliedMoves: { type: integer }
+        skippedCycleMoves: { type: integer }
+        totalUndoOps: { type: integer }
+        totalRedoOps: { type: integer }
+        treeHash: { type: string }
+        nodes:
+          type: array
+          items: { $ref: '#/components/schemas/MoveTreeNode' }
+        log:
+          type: array
+          items: { $ref: '#/components/schemas/MoveTreeLogEntry' }
+
+    MoveTreeClusterSnapshot:
+      type: object
+      required: [partitioned, converged, allReplicasAcyclic, totalUniqueMoves, replicas]
+      properties:
+        partitioned: { type: boolean }
+        converged: { type: boolean }
+        allReplicasAcyclic: { type: boolean }
+        convergedTreeHash: { type: ['string', 'null'] }
+        totalUniqueMoves: { type: integer }
+        replicas:
+          type: object
+          additionalProperties: { $ref: '#/components/schemas/MoveTreeReplicaSnapshot' }
+
+    MoveTreePermutationEntry:
+      type: object
+      required: [orderLabel, operationsApplied, skippedCycleMoves, isAcyclic, treeHash, matchesCanonical]
+      properties:
+        orderLabel: { type: string }
+        operationsApplied: { type: integer }
+        skippedCycleMoves: { type: integer }
+        isAcyclic: { type: boolean }
+        treeHash: { type: string }
+        matchesCanonical: { type: boolean }
+
+    MoveTreeVerificationResult:
+      type: object
+      required:
+        - allPermutationsConverged
+        - allPermutationsAcyclic
+        - idempotenceVerified
+        - reverseOrderVerified
+        - canonicalTreeHash
+        - totalOperationsVerified
+        - permutations
+      properties:
+        allPermutationsConverged: { type: boolean }
+        allPermutationsAcyclic: { type: boolean }
+        idempotenceVerified: { type: boolean }
+        reverseOrderVerified: { type: boolean }
+        canonicalTreeHash: { type: string }
+        totalOperationsVerified: { type: integer }
+        permutations:
+          type: array
+          items: { $ref: '#/components/schemas/MoveTreePermutationEntry' }
+
+    TreeMoveRequest:
+      type: object
+      properties:
+        scenario:
+          type: ['string', 'null']
+          enum: ['cycle-race', 'three-way-ring', null]
+          default: 'cycle-race'
+        healAfterRace: { type: boolean, default: true }
+        verifyAllPermutations: { type: boolean, default: true }
+        customOperations:
+          type: ['array', 'null']
+          items: { $ref: '#/components/schemas/MoveTreeOperation' }
+
+    TreeMoveResponse:
+      type: object
+      required: [schemaVersion, scenario, convergedSnapshot, allOperations]
+      properties:
+        schemaVersion: { type: string, example: 'foundry.crdt.move-tree.v3' }
+        scenario: { type: string }
+        divergedSnapshot:
+          oneOf:
+            - $ref: '#/components/schemas/MoveTreeClusterSnapshot'
+            - type: 'null'
+        convergedSnapshot: { $ref: '#/components/schemas/MoveTreeClusterSnapshot' }
+        allOperations:
+          type: array
+          items: { $ref: '#/components/schemas/MoveTreeOperation' }
+        permutationProof:
+          oneOf:
+            - $ref: '#/components/schemas/MoveTreeVerificationResult'
             - type: 'null'

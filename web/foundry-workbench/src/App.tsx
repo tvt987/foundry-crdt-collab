@@ -1,17 +1,28 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
 import {
   ClusterGcSummary,
   SplitBrainCluster,
   verifyStrongEventualConsistency
 } from './engines/crdtEngine';
-import { measureLiveClusterDeltaSavings } from './engines/deltaAntiEntropyEngine';
 import { Locale, TRANSLATIONS } from './i18n/translations';
 import { SplitBrainArena } from './components/SplitBrainArena';
-import { RgaSpatialInspector } from './components/RgaSpatialInspector';
-import { SecProofWorkbench } from './components/SecProofWorkbench';
-import { DeltaAntiEntropyWorkbench } from './components/DeltaAntiEntropyWorkbench';
 
-type WorkbenchTab = 'ARENA' | 'INSPECTOR' | 'PROOF' | 'DELTA';
+const LazyRgaSpatialInspector = lazy(() =>
+  import('./components/RgaSpatialInspector').then((m) => ({ default: m.RgaSpatialInspector }))
+);
+const LazySecProofWorkbench = lazy(() =>
+  import('./components/SecProofWorkbench').then((m) => ({ default: m.SecProofWorkbench }))
+);
+const LazyDeltaAntiEntropyWorkbench = lazy(() =>
+  import('./components/DeltaAntiEntropyWorkbench').then((m) => ({
+    default: m.DeltaAntiEntropyWorkbench
+  }))
+);
+const LazyMoveTreeWorkbench = lazy(() =>
+  import('./components/MoveTreeWorkbench').then((m) => ({ default: m.MoveTreeWorkbench }))
+);
+
+type WorkbenchTab = 'ARENA' | 'INSPECTOR' | 'PROOF' | 'DELTA' | 'MOVETREE';
 
 const COLOR_CYCLE = ['#3730A3', '#059669', '#DC2626', '#D97706', '#0F766E'];
 const RENAME_BANK: Record<string, string[]> = {
@@ -64,28 +75,27 @@ export const App: React.FC = () => {
 
   const selectedRgaNodes = useMemo(() => {
     void revision;
+    if (activeTab !== 'INSPECTOR') return [];
     return cluster.replicas[selectedReplicaId]?.rga.linearizeAll() ?? [];
-  }, [cluster, selectedReplicaId, revision]);
+  }, [cluster, selectedReplicaId, activeTab, revision]);
 
   const secProof = useMemo(() => {
     void revision;
+    if (activeTab !== 'PROOF' && activeTab !== 'DELTA') return null;
     return verifyStrongEventualConsistency(allOperations);
-  }, [allOperations, revision]);
-
-  const liveBandwidth = useMemo(() => {
-    void revision;
-    return measureLiveClusterDeltaSavings(cluster.replicas);
-  }, [cluster, revision]);
+  }, [allOperations, activeTab, revision]);
 
   const jsonExport = useMemo(() => {
     void revision;
+    if (activeTab !== 'PROOF') return '';
     return cluster.exportDeltaSnapshotJson();
-  }, [cluster, revision]);
+  }, [cluster, activeTab, revision]);
 
   const binaryExport = useMemo(() => {
     void revision;
+    if (activeTab !== 'PROOF') return { byteLength: 0, base64: '', hexPreview: '' };
     return cluster.exportCompactBinaryBase64();
-  }, [cluster, revision]);
+  }, [cluster, activeTab, revision]);
 
   const handleSeverLinks = () => {
     cluster.severAllLinks();
@@ -209,6 +219,14 @@ export const App: React.FC = () => {
     snapshot.replicas.SFO.rgaEstimatedBytes
   );
 
+  const tabFallback = (
+    <div className="spec-sheet">
+      <div className="blueprint-skeleton tab-skeleton" role="status" aria-live="polite">
+        <div className="skeleton-badge">{copy.loadingModule}</div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="workbench-shell">
       {/* Top Architectural Title Block */}
@@ -294,7 +312,7 @@ export const App: React.FC = () => {
         </div>
       </div>
 
-      {/* 4 Rich Interactive Workbench Tabs */}
+      {/* 5 Rich Interactive Workbench Tabs */}
       <nav className="tab-bar" role="tablist" aria-label="Workbench Views">
         <button
           type="button"
@@ -332,6 +350,15 @@ export const App: React.FC = () => {
         >
           {copy.tabDelta}
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'MOVETREE'}
+          className={`tab-btn ${activeTab === 'MOVETREE' ? 'active' : ''}`}
+          onClick={() => setActiveTab('MOVETREE')}
+        >
+          {copy.tabMoveTree}
+        </button>
       </nav>
 
       {/* Active Tab Content */}
@@ -358,37 +385,49 @@ export const App: React.FC = () => {
         )}
 
         {activeTab === 'INSPECTOR' && (
-          <RgaSpatialInspector
-            snapshot={snapshot}
-            selectedReplicaId={selectedReplicaId}
-            onSelectReplica={setSelectedReplicaId}
-            rgaNodes={selectedRgaNodes}
-            lastGcSummary={lastGcSummary}
-            copy={copy}
-            onTombstoneNode={handleTombstoneNode}
-            onTriggerGc={handleTriggerGc}
-            onDeleteSpatial={handleDeleteSpatial}
-          />
+          <Suspense fallback={tabFallback}>
+            <LazyRgaSpatialInspector
+              snapshot={snapshot}
+              selectedReplicaId={selectedReplicaId}
+              onSelectReplica={setSelectedReplicaId}
+              rgaNodes={selectedRgaNodes}
+              lastGcSummary={lastGcSummary}
+              copy={copy}
+              onTombstoneNode={handleTombstoneNode}
+              onTriggerGc={handleTriggerGc}
+              onDeleteSpatial={handleDeleteSpatial}
+            />
+          </Suspense>
         )}
 
-        {activeTab === 'PROOF' && (
-          <SecProofWorkbench
-            proof={secProof}
-            onRerunProof={bump}
-            jsonExport={jsonExport}
-            binaryExport={binaryExport}
-            copy={copy}
-          />
+        {activeTab === 'PROOF' && secProof && (
+          <Suspense fallback={tabFallback}>
+            <LazySecProofWorkbench
+              proof={secProof}
+              onRerunProof={bump}
+              jsonExport={jsonExport}
+              binaryExport={binaryExport}
+              copy={copy}
+            />
+          </Suspense>
         )}
 
-        {activeTab === 'DELTA' && (
-          <DeltaAntiEntropyWorkbench
-            snapshot={snapshot}
-            operations={allOperations}
-            secProof={secProof}
-            liveBandwidth={liveBandwidth}
-            copy={copy}
-          />
+        {activeTab === 'DELTA' && secProof && (
+          <Suspense fallback={tabFallback}>
+            <LazyDeltaAntiEntropyWorkbench
+              snapshot={snapshot}
+              replicas={cluster.replicas}
+              operations={allOperations}
+              secProof={secProof}
+              copy={copy}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === 'MOVETREE' && (
+          <Suspense fallback={tabFallback}>
+            <LazyMoveTreeWorkbench copy={copy} />
+          </Suspense>
         )}
       </main>
 

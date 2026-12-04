@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import {
   ClusterConvergenceSnapshot,
   CrdtOperation,
@@ -6,8 +6,11 @@ import {
   MetricsPoint
 } from '../engines/crdtEngine';
 import { WorkbenchCopy } from '../i18n/translations';
-import { CausalDag3D } from './CausalDag3D';
 import { OpLogMetricsChart } from './OpLogMetricsChart';
+
+const LazyCausalDag3D = lazy(() =>
+  import('./CausalDag3D').then((m) => ({ default: m.CausalDag3D }))
+);
 
 interface SplitBrainArenaProps {
   snapshot: ClusterConvergenceSnapshot;
@@ -74,12 +77,20 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
           </div>
         </div>
 
-        <CausalDag3D
-          snapshot={snapshot}
-          operations={operations}
-          healPulseId={healPulseId}
-          copy={copy}
-        />
+        <Suspense
+          fallback={
+            <div className="blueprint-skeleton scene-skeleton" role="status" aria-live="polite">
+              <div className="skeleton-badge">{copy.loading3dScene}</div>
+            </div>
+          }
+        >
+          <LazyCausalDag3D
+            snapshot={snapshot}
+            operations={operations}
+            healPulseId={healPulseId}
+            copy={copy}
+          />
+        </Suspense>
 
         <div className="mesh-status-footer">
           <div>

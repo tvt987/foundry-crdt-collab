@@ -23,6 +23,9 @@ export interface WorkbenchCopy {
   tabInspector: string;
   tabProof: string;
   tabDelta: string;
+  tabMoveTree: string;
+  loadingModule: string;
+  loading3dScene: string;
   // Tab 01: Arena
   arena3dTitle: string;
   btnSeverLinks: string;
@@ -122,6 +125,20 @@ export interface WorkbenchCopy {
   btnDownloadCert: string;
   btnCopyCert: string;
   certSealLabel: string;
+  // Tab 05: Kleppmann Cycle-Free Move-Tree CRDT
+  moveTreeTitle: string;
+  moveTreeSubtitle: string;
+  btnFireCycleRace: string;
+  btnFireRingRace: string;
+  btnHealTree: string;
+  btnResetTree: string;
+  btnApplyMove: string;
+  manualMoveTitle: string;
+  moveTreeStatusLocked: string;
+  moveTreeStatusDiverged: string;
+  acyclicVerifiedBadge: string;
+  undoLogTitle: string;
+  moveTreeProofTitle: string;
   // Footer
   footerLeft: string;
   footerRight: string;
@@ -129,10 +146,10 @@ export interface WorkbenchCopy {
 
 export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
   EN: {
-    kicker: 'FOUNDRY CRDT V2.0 // LOCAL-FIRST ENGINE (RGA + LWW-ELEMENT-SET + HLC / VECTOR CLOCK + MERKLE DELTA)',
+    kicker: 'FOUNDRY CRDT V3.0 // LOCAL-FIRST ENGINE (RGA + LWW + HLC/VC + MERKLE DELTA + KLEPPMANN MOVE-TREE)',
     title: 'Offline Split-Brain Convergence Workbench',
     subtitle:
-      'Deterministic state-based & delta-state CRDT engine with zero central OT lock-in. Partition Saigon-Edge, Tokyo-Studio, and SanFrancisco-HQ, inject chaotic mutations, benchmark Merkle anti-entropy wire savings, and prove byte-identical SHA-256 convergence.',
+      'Deterministic state-based & delta-state CRDT engine with zero central OT lock-in. Partition Saigon-Edge, Tokyo-Studio, and SanFrancisco-HQ, resolve concurrent A->B vs B->A Move-Tree cycle races, benchmark Merkle wire savings, and prove byte-identical SHA-256 convergence.',
     statusConverged: 'HASH(SGN) == HASH(TYO) == HASH(SFO)',
     statusPartitioned: 'SPLIT-BRAIN PARTITION ACTIVE',
     statusSyncRequired: 'SYNC REQUIRED',
@@ -148,10 +165,13 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     kpiStabilityHorizon: 'STABILITY HORIZON',
     kpiRgaTombstones: 'RGA TOMBSTONES',
     kpiRgaHeap: 'RGA HEAP FOOTPRINT',
-    tabArena: '01 // 3D CAUSAL DAG & ARENA',
-    tabInspector: '02 // RGA & LWW INSPECTOR',
-    tabProof: '03 // SEC PROOF & SYNC EXPORT',
-    tabDelta: '04 // DELTA ANTI-ENTROPY & CHAOS',
+    tabArena: '01 // 3D DAG & ARENA',
+    tabInspector: '02 // RGA & LWW',
+    tabProof: '03 // SEC PROOF',
+    tabDelta: '04 // DELTA & CHAOS',
+    tabMoveTree: '05 // MOVE-TREE CRDT',
+    loadingModule: 'LOADING ARCHITECTURAL WORKBENCH MODULE...',
+    loading3dScene: 'INITIALIZING THREE.JS CAUSAL DAG VIEWPORT...',
     arena3dTitle: '3D CAUSAL VECTOR-CLOCK DAG & 3-REPLICA SYNC MESH',
     btnSeverLinks: 'SEVER NETWORK LINKS',
     btnRunStorm: 'RUN CONCURRENT EDIT STORM',
@@ -247,14 +267,28 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     btnDownloadCert: 'EXPORT AUDIT CERTIFICATE (.JSON)',
     btnCopyCert: 'COPY AUDIT JSON',
     certSealLabel: 'CERTIFICATE SEAL (SHA-256):',
-    footerLeft: 'FOUNDRY CRDT COLLAB V2.0 // .NET 10 RELAY + TYPESCRIPT DETERMINISTIC ENGINE TWIN',
-    footerRight: 'ENGINE PARITY: RGA TREE + LWW-ELEMENT-SET + HLC/VC + MERKLE DELTA + FIPS 180-4 SHA-256'
+    moveTreeTitle: 'KLEPPMANN CYCLE-FREE MOVE-TREE CRDT // CONCURRENT HIERARCHY REPARENTING',
+    moveTreeSubtitle:
+      'Resolves concurrent distributed tree moves (Saigon moves A->B while Tokyo moves B->A) using causal undo/redo log-replay in total Lamport order. Cycle-inducing moves flip deterministically to safe no-ops, guaranteeing an acyclic tree and identical SHA-256 across all replicas.',
+    btnFireCycleRace: 'FIRE CONCURRENT A->B VS B->A CYCLE RACE',
+    btnFireRingRace: '3-WAY RING RACE (A->B / B->C / C->A)',
+    btnHealTree: 'HEAL & CONVERGE 3 REPLICAS',
+    btnResetTree: 'RESET HIERARCHY',
+    btnApplyMove: 'APPLY MOVE',
+    manualMoveTitle: 'CUSTOM REPARENT OPERATION INJECTOR:',
+    moveTreeStatusLocked: 'ACYCLIC TREE LOCKED // TREE_HASH(SGN) == TREE_HASH(TYO) == TREE_HASH(SFO)',
+    moveTreeStatusDiverged: 'OFFLINE HIERARCHY RACE ACTIVE — CLICK HEAL TO EXECUTE UNDO/REDO REPLAY',
+    acyclicVerifiedBadge: 'ACYCLIC: 100%',
+    undoLogTitle: 'CAUSAL UNDO / REDO LOG-REPLAY TRACE',
+    moveTreeProofTitle: '8-WAY MOVE-TREE SEC & ACYCLICITY PERMUTATION PROOF',
+    footerLeft: 'FOUNDRY CRDT COLLAB V3.0 // .NET 10 RELAY + TYPESCRIPT DETERMINISTIC ENGINE TWIN',
+    footerRight: 'PARITY: RGA + LWW + HLC/VC + MERKLE DELTA + KLEPPMANN MOVE-TREE + FIPS 180-4 SHA-256'
   },
   VI: {
-    kicker: 'FOUNDRY CRDT V2.0 // ĐỘNG CƠ LOCAL-FIRST (RGA + LWW-ELEMENT-SET + HLC / VECTOR CLOCK + MERKLE DELTA)',
+    kicker: 'FOUNDRY CRDT V3.0 // ĐỘNG CƠ LOCAL-FIRST (RGA + LWW + HLC/VC + MERKLE DELTA + KLEPPMANN MOVE-TREE)',
     title: 'Bàn Thử Nghiệm Hội Tụ Split-Brain Ngoại Tuyến',
     subtitle:
-      'Động cơ CRDT xác định trạng thái & delta-state không phụ thuộc máy chủ OT trung tâm. Chia cắt Saigon-Edge, Tokyo-Studio và SanFrancisco-HQ, tạo xung đột đồng thời, đo băng thông Merkle anti-entropy và chứng minh hội tụ SHA-256 trùng khớp từng byte.',
+      'Động cơ CRDT xác định trạng thái & delta-state không phụ thuộc máy chủ OT trung tâm. Chia cắt Saigon-Edge, Tokyo-Studio và SanFrancisco-HQ, giải quyết xung đột chu trình Move-Tree A->B vs B->A, đo băng thông Merkle và chứng minh hội tụ SHA-256 trùng khớp từng byte.',
     statusConverged: 'HASH(SGN) == HASH(TYO) == HASH(SFO)',
     statusPartitioned: 'ĐANG CHIA CẮT SPLIT-BRAIN',
     statusSyncRequired: 'CẦN ĐỒNG BỘ MẠNG',
@@ -270,10 +304,13 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     kpiStabilityHorizon: 'NGƯỠNG ỔN ĐỊNH',
     kpiRgaTombstones: 'NÚT BIA MỘ RGA',
     kpiRgaHeap: 'BỘ NHỚ HEAP RGA',
-    tabArena: '01 // ĐỒ THỊ DAG 3D & ARENA',
-    tabInspector: '02 // THANH TRA RGA & LWW',
-    tabProof: '03 // CHỨNG MINH SEC & XUẤT',
-    tabDelta: '04 // DELTA ANTI-ENTROPY & CHAOS',
+    tabArena: '01 // DAG 3D & ARENA',
+    tabInspector: '02 // RGA & LWW',
+    tabProof: '03 // CHỨNG MINH SEC',
+    tabDelta: '04 // DELTA & CHAOS',
+    tabMoveTree: '05 // MOVE-TREE CRDT',
+    loadingModule: 'ĐANG TẢI PHÂN HỆ KIẾN TRÚC...',
+    loading3dScene: 'ĐANG KHỞI TẠO KHUNG NHÌN DAG 3D THREE.JS...',
     arena3dTitle: 'ĐỒ THỊ NHÂN QUẢ VECTOR-CLOCK 3D & LƯỚI ĐỒNG BỘ 3 BẢN SAO',
     btnSeverLinks: 'NGẮT KẾT NỐI MẠNG',
     btnRunStorm: 'CHẠY BÃO SỬA ĐỒNG THỜI',
@@ -369,7 +406,21 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     btnDownloadCert: 'XUẤT CHỨNG CHỈ (.JSON)',
     btnCopyCert: 'SAO CHÉP JSON CHỨNG CHỈ',
     certSealLabel: 'DẤU NIÊM PHONG CHỨNG CHỈ (SHA-256):',
-    footerLeft: 'FOUNDRY CRDT COLLAB V2.0 // .NET 10 RELAY + ĐỘNG CƠ SONG SINH TYPESCRIPT',
-    footerRight: 'TƯƠNG ĐỒNG ĐỘNG CƠ: RGA TREE + LWW-ELEMENT-SET + HLC/VC + MERKLE DELTA + SHA-256'
+    moveTreeTitle: 'CÂY DI CHUYỂN PHI CHU TRÌNH KLEPPMANN // PHÂN CẤP ĐỒNG THỜI',
+    moveTreeSubtitle:
+      'Giải quyết cuộc đua di chuyển phân cấp (Saigon chuyển A->B đồng thời Tokyo chuyển B->A) bằng nhật ký hoàn tác/phát lại nhân quả theo thứ tự Lamport toàn phần. Thao tác gây chu trình bị bỏ qua an toàn, bảo toàn cây phi chu trình và mã băm SHA-256 đồng nhất trên 3 bản sao.',
+    btnFireCycleRace: 'KÍCH HOẠT ĐUA CHU TRÌNH A->B VS B->A',
+    btnFireRingRace: 'ĐUA VÒNG 3 NHÁNH (A->B / B->C / C->A)',
+    btnHealTree: 'HÀN GẮN & HỘI TỤ 3 BẢN SAO',
+    btnResetTree: 'ĐẶT LẠI CÂY PHÂN CẤP',
+    btnApplyMove: 'ÁP DỤNG DI CHUYỂN',
+    manualMoveTitle: 'CHÈN THAO TÁC CHUYỂN NHÁNH TÙY CHỌN:',
+    moveTreeStatusLocked: 'KHÓA CÂY PHI CHU TRÌNH // TREE_HASH(SGN) == TREE_HASH(TYO) == TREE_HASH(SFO)',
+    moveTreeStatusDiverged: 'ĐANG XUNG ĐỘT PHÂN CẤP NGOẠI TUYẾN — NHẤN HÀN GẮN ĐỂ CHẠY UNDO/REDO REPLAY',
+    acyclicVerifiedBadge: 'PHI CHU TRÌNH: 100%',
+    undoLogTitle: 'NHẬT KÝ HOÀN TÁC / PHÁT LẠI NHÂN QUẢ (UNDO / REDO TRACE)',
+    moveTreeProofTitle: 'CHỨNG MINH 8 CHIỀU SEC & BẤT BIẾN PHI CHU TRÌNH MOVE-TREE',
+    footerLeft: 'FOUNDRY CRDT COLLAB V3.0 // .NET 10 RELAY + ĐỘNG CƠ SONG SINH TYPESCRIPT',
+    footerRight: 'TƯƠNG ĐỒNG: RGA + LWW + HLC/VC + MERKLE DELTA + KLEPPMANN MOVE-TREE + SHA-256'
   }
 };

@@ -2,12 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   ClusterConvergenceSnapshot,
   CrdtOperation,
+  CrdtReplica,
   SecVerificationResult
 } from '../engines/crdtEngine';
 import {
-  LiveClusterBandwidthSample,
   buildConvergenceAuditCertificate,
   formatWireBytes,
+  measureLiveClusterDeltaSavings,
   runBandwidthBenchmark,
   simulateChaoticDelivery
 } from '../engines/deltaAntiEntropyEngine';
@@ -15,9 +16,9 @@ import { WorkbenchCopy } from '../i18n/translations';
 
 interface DeltaAntiEntropyWorkbenchProps {
   snapshot: ClusterConvergenceSnapshot;
+  replicas: Record<string, CrdtReplica>;
   operations: CrdtOperation[];
   secProof: SecVerificationResult;
-  liveBandwidth: LiveClusterBandwidthSample;
   copy: WorkbenchCopy;
 }
 
@@ -26,9 +27,9 @@ const REPLICA_PRESETS = [3, 5, 8, 12];
 
 export const DeltaAntiEntropyWorkbench: React.FC<DeltaAntiEntropyWorkbenchProps> = ({
   snapshot,
+  replicas,
   operations,
   secProof,
-  liveBandwidth,
   copy
 }) => {
   const [churnPercent, setChurnPercent] = useState<number>(5);
@@ -43,6 +44,11 @@ export const DeltaAntiEntropyWorkbench: React.FC<DeltaAntiEntropyWorkbenchProps>
   const [chaosRunCounter, setChaosRunCounter] = useState<number>(0);
 
   const [copyToast, setCopyToast] = useState<string | null>(null);
+
+  const liveBandwidth = useMemo(
+    () => measureLiveClusterDeltaSavings(replicas),
+    [replicas, snapshot.totalUniqueOps, snapshot.converged]
+  );
 
   const benchmark = useMemo(
     () => runBandwidthBenchmark(churnPercent / 100, replicaCount, 16),

@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FoundryCrdt.Api.Contracts;
 using FoundryCrdt.Core.Cluster;
+using FoundryCrdt.Core.Crdt;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -33,8 +34,9 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.NotNull(body);
         Assert.Equal("foundry-crdt-relay", body!.Service);
         Assert.Equal("healthy", body.Status);
-        Assert.Equal("2.0.0", body.Version);
+        Assert.Equal("3.0.0", body.Version);
         Assert.Contains("DeltaAntiEntropy", body.Engine, StringComparison.Ordinal);
+        Assert.Contains("KleppmannMoveTree", body.Engine, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -195,6 +197,80 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         var response = await _client.PostAsJsonAsync(
             "/api/v1/crdt/delta-benchmark",
             new DeltaBenchmarkRequest(ChurnRate: 0.05, OperationCounts: [100, -50]),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task TreeMoveEndpoint_DefaultCycleRace_ProvesAcyclicConvergenceAcrossAllReplicas()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/tree-move",
+            new TreeMoveRequest(Scenario: "cycle-race", HealAfterRace: true, VerifyAllPermutations: true),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<TreeMoveResponse>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.Equal("foundry.crdt.move-tree.v3", body!.SchemaVersion);
+        Assert.NotNull(body.DivergedSnapshot);
+        Assert.False(body.DivergedSnapshot!.Converged);
+        Assert.True(body.ConvergedSnapshot.Converged);
+        Assert.True(body.ConvergedSnapshot.AllReplicasAcyclic);
+        Assert.NotNull(body.PermutationProof);
+        Assert.True(body.PermutationProof!.AllPermutationsConverged);
+        Assert.True(body.PermutationProof.AllPermutationsAcyclic);
+    }
+
+    [Fact]
+    public async Task TreeMoveEndpoint_ThreeWayRingScenario_PreventsTransitiveCycle()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/tree-move",
+            new TreeMoveRequest(Scenario: "three-way-ring", HealAfterRace: true, VerifyAllPermutations: true),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<TreeMoveResponse>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.Equal("three-way-ring", body!.Scenario);
+        Assert.True(body.ConvergedSnapshot.Converged);
+        Assert.True(body.ConvergedSnapshot.AllReplicasAcyclic);
+        Assert.True(body.PermutationProof!.AllPermutationsConverged);
+        Assert.True(body.PermutationProof.ReverseOrderVerified);
+    }
+
+    [Fact]
+    public async Task TreeMoveEndpoint_CustomOperations_PreservesExactCrossRuntimeSha256Parity()
+    {
+        var customOps = new List<MoveTreeOperation>
+        {
+            new("1@SGN", 1, "SGN", "ROOT", "Alpha", "NODE-A"),
+            new("2@SGN", 2, "SGN", "ROOT", "Beta", "NODE-B"),
+            new("10@TYO", 10, "TYO", "NODE-A", "Beta", "NODE-B"),
+            new("10@SGN", 10, "SGN", "NODE-B", "Alpha", "NODE-A")
+        };
+
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/tree-move",
+            new TreeMoveRequest(CustomOperations: customOps, VerifyAllPermutations: true),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<TreeMoveResponse>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.Equal(MoveTreeCrdtTests.SharedParityDigest, body!.ConvergedSnapshot.ConvergedTreeHash);
+        Assert.True(body.PermutationProof!.AllPermutationsConverged);
+        Assert.True(body.PermutationProof.AllPermutationsAcyclic);
+    }
+
+    [Fact]
+    public async Task TreeMoveEndpoint_UnsupportedScenario_ReturnsBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/tree-move",
+            new TreeMoveRequest(Scenario: "invalid-mode"),
             JsonOptions);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);

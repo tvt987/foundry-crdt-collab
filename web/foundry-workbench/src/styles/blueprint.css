@@ -296,6 +296,8 @@ body {
   background: var(--sheet-bg);
   border: 1px solid var(--hairline-strong);
   margin-top: 16px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .sheet-header {
@@ -1028,7 +1030,7 @@ body {
     border-bottom: 1px solid var(--hairline);
   }
   .replica-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .telemetry-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1038,7 +1040,7 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .grid-2 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1047,7 +1049,7 @@ body {
     padding: 14px 12px 36px;
   }
   .title-block {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     padding: 16px;
   }
   .title-meta {
@@ -1057,7 +1059,7 @@ body {
     justify-content: flex-start;
   }
   .tab-bar {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .tab-btn {
     border-right: none;
@@ -1069,7 +1071,7 @@ body {
   .control-grid-2,
   .control-grid-4,
   .kpi-band-4 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .scene-wrapper {
     height: 310px;

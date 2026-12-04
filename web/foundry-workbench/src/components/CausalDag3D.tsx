@@ -6,7 +6,12 @@ import {
   GossipSyncArc,
   REPLICA_LABELS
 } from '../engines/crdtEngine';
-import { WorkbenchCopy } from '../i18n/translations';
+import { Locale, WorkbenchCopy } from '../i18n/translations';
+import {
+  FpsTelemetryAccumulator,
+  clampFrameDelta,
+  expDampAlpha
+} from '../utils/studioMotion';
 
 export type CameraPreset = 'CAUSAL_DAG' | 'REPLICA_TOP' | 'MERGE_BRIDGE';
 
@@ -15,6 +20,11 @@ interface CausalDag3DProps {
   operations: CrdtOperation[];
   healPulseId: number;
   copy: WorkbenchCopy;
+  isPaused?: boolean;
+  onTogglePause?: () => void;
+  cameraResetSeq?: number;
+  onResetCamera?: () => void;
+  locale?: Locale;
 }
 
 const LANE_Z: Record<string, number> = {
@@ -53,9 +63,16 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
   snapshot,
   operations,
   healPulseId,
-  copy
+  copy,
+  isPaused = false,
+  onTogglePause,
+  cameraResetSeq = 0,
+  onResetCamera,
+  locale = 'EN'
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const fpsPillRef = useRef<HTMLSpanElement | null>(null);
+  const syncLoopRef = useRef<(() => void) | null>(null);
   const [preset, setPreset] = useState<CameraPreset>('CAUSAL_DAG');
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [selectedOp, setSelectedOp] = useState<CrdtOperation | null>(null);
@@ -63,8 +80,10 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
   const presetRef = useRef<CameraPreset>('CAUSAL_DAG');
   const snapshotRef = useRef<ClusterConvergenceSnapshot>(snapshot);
   const opsRef = useRef<CrdtOperation[]>(operations);
-  const healBurstUntilRef = useRef<number>(0);
+  const healBurstRemainingRef = useRef<number>(0);
   const aspectRef = useRef<number>(2.4);
+  const isPausedRef = useRef<boolean>(isPaused);
+  isPausedRef.current = isPaused;
 
   const orbitRef = useRef({
     dragging: false,
@@ -80,7 +99,22 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     presetRef.current = preset;
     orbitRef.current.yawOffset = 0;
     orbitRef.current.pitchOffset = 0;
+    syncLoopRef.current?.();
   }, [preset]);
+
+  useEffect(() => {
+    syncLoopRef.current?.();
+  }, [isPaused]);
+
+  useEffect(() => {
+    if (cameraResetSeq > 0) {
+      setPreset('CAUSAL_DAG');
+      presetRef.current = 'CAUSAL_DAG';
+      orbitRef.current.yawOffset = 0;
+      orbitRef.current.pitchOffset = 0;
+      syncLoopRef.current?.();
+    }
+  }, [cameraResetSeq]);
 
   useEffect(() => {
     snapshotRef.current = snapshot;
@@ -88,14 +122,16 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     if (rebuildGraphRef.current) {
       rebuildGraphRef.current();
     }
+    syncLoopRef.current?.();
   }, [snapshot, operations]);
 
   useEffect(() => {
     if (healPulseId > 0) {
-      healBurstUntilRef.current = performance.now() + 3600;
+      healBurstRemainingRef.current = 3.6;
       if (rebuildGraphRef.current) {
         rebuildGraphRef.current();
       }
+      syncLoopRef.current?.();
     }
   }, [healPulseId]);
 
@@ -440,8 +476,22 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     resizeObserver.observe(container);
 
     let animId = 0;
+    let lastFrameTime = 0;
+    let simElapsed = 0;
+    let isTabVisible = typeof document !== 'undefined' ? !document.hidden : true;
+    let isInViewport = true;
+    const fpsTracker = new FpsTelemetryAccumulator(500);
+    const reducedMotionMq =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    let prefersReduced = reducedMotionMq?.matches ?? false;
+
     const targetCamPos = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
+    const baseOffsetVec = new THREE.Vector3();
+    const sphOffsetVec = new THREE.Vector3();
+    const sphericalTmp = new THREE.Spherical();
     const colorConverged = new THREE.Color(0x059669);
     const divergedColors: Record<string, THREE.Color> = {
       SGN: new THREE.Color(0xdc2626),
@@ -449,40 +499,84 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       SFO: new THREE.Color(0x3730a3)
     };
 
+    const setFpsLabel = (text: string) => {
+      if (fpsPillRef.current && fpsPillRef.current.textContent !== text) {
+        fpsPillRef.current.textContent = text;
+      }
+    };
+
+    const shouldRun = () => isTabVisible && isInViewport && !isPausedRef.current;
+
+    const stopLoop = () => {
+      if (animId !== 0) {
+        cancelAnimationFrame(animId);
+        animId = 0;
+      }
+      lastFrameTime = 0;
+      fpsTracker.reset(0);
+      setFpsLabel(isPausedRef.current ? 'PAUSED | 0.0 ms' : 'IDLE | 0.0 ms');
+    };
+
     const animate = (timeMs: number) => {
+      if (!shouldRun()) {
+        stopLoop();
+        return;
+      }
       animId = requestAnimationFrame(animate);
-      const tSec = timeMs * 0.001;
+      const dt = lastFrameTime > 0 ? Math.min(clampFrameDelta(timeMs, lastFrameTime, 0.05), 0.05) : 0;
+      lastFrameTime = timeMs;
+
+      const sample = fpsTracker.recordFrame(timeMs);
+      if (sample) {
+        setFpsLabel(prefersReduced ? `REDUCED | ${sample.frameMs.toFixed(1)} ms` : sample.label);
+      }
+
+      const simDt = prefersReduced ? 0 : dt;
+      simElapsed += simDt;
+      if (healBurstRemainingRef.current > 0) {
+        healBurstRemainingRef.current = Math.max(0, healBurstRemainingRef.current - simDt);
+      }
+      const tSec = simElapsed;
       const snap = snapshotRef.current;
 
       const activePreset = CAMERA_PRESETS[presetRef.current];
       targetLook.set(...activePreset.target);
       const distBoost = aspectRef.current < 1.15 ? 1.48 : 1.0;
-      const baseOffset = new THREE.Vector3(...activePreset.pos).sub(targetLook).multiplyScalar(distBoost);
-      const spherical = new THREE.Spherical().setFromVector3(baseOffset);
-      spherical.theta += orbitRef.current.yawOffset;
-      spherical.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.06, spherical.phi + orbitRef.current.pitchOffset));
-      targetCamPos.copy(targetLook).add(new THREE.Vector3().setFromSpherical(spherical));
+      baseOffsetVec.set(...activePreset.pos).sub(targetLook).multiplyScalar(distBoost);
+      sphericalTmp.setFromVector3(baseOffsetVec);
+      sphericalTmp.theta += orbitRef.current.yawOffset;
+      sphericalTmp.phi = Math.max(
+        0.12,
+        Math.min(Math.PI / 2 - 0.06, sphericalTmp.phi + orbitRef.current.pitchOffset)
+      );
+      sphOffsetVec.setFromSpherical(sphericalTmp);
+      targetCamPos.copy(targetLook).add(sphOffsetVec);
 
-      camera.position.lerp(targetCamPos, 0.08);
-      currentLookAt.lerp(targetLook, 0.08);
+      const camAlpha = dt > 0 ? expDampAlpha(5.5, dt) : 0.08;
+      const stateAlpha = dt > 0 ? expDampAlpha(7.0, dt) : 0.1;
+
+      camera.position.lerp(targetCamPos, camAlpha);
+      currentLookAt.lerp(targetLook, camAlpha);
       camera.lookAt(currentLookAt);
 
       const desiredBarrierY = snap.partitioned ? 1.48 : 6.4;
       barrierPlanes.forEach((plane, idx) => {
-        plane.position.y += (desiredBarrierY - plane.position.y) * 0.1;
+        plane.position.y += (desiredBarrierY - plane.position.y) * stateAlpha;
         const mat = plane.material as THREE.MeshBasicMaterial;
-        mat.opacity = snap.partitioned ? 0.22 + Math.sin(tSec * 3.2 + idx) * 0.06 : 0.0;
+        mat.opacity = snap.partitioned
+          ? 0.22 + (prefersReduced ? 0 : Math.sin(tSec * 3.2 + idx) * 0.06)
+          : 0.0;
         plane.visible = plane.position.y < 5.8;
       });
 
-      const isHealBurst = timeMs < healBurstUntilRef.current;
+      const isHealBurst = healBurstRemainingRef.current > 0;
       (['SGN', 'TYO', 'SFO'] as const).forEach((rId, idx) => {
         const m = monolithMeshes[rId];
         const desiredColor = snap.converged ? colorConverged : divergedColors[rId];
-        m.mat.color.lerp(desiredColor, 0.12);
+        m.mat.color.lerp(desiredColor, stateAlpha);
         m.ringMat.color.copy(m.mat.color);
-        m.ring.position.y = 2.95 + Math.sin(tSec * 2.4 + idx * 0.7) * 0.08;
-        const ringScale = isHealBurst ? 1.18 + Math.sin(tSec * 10) * 0.08 : 1.0;
+        m.ring.position.y = 2.95 + (prefersReduced ? 0 : Math.sin(tSec * 2.4 + idx * 0.7) * 0.08);
+        const ringScale = isHealBurst && !prefersReduced ? 1.18 + Math.sin(tSec * 10) * 0.08 : 1.0;
         m.ring.scale.set(ringScale, ringScale, 1);
       });
 
@@ -500,18 +594,105 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       renderer.render(scene, camera);
     };
 
-    animId = requestAnimationFrame(animate);
+    const startLoop = () => {
+      if (animId !== 0 || !shouldRun()) return;
+      lastFrameTime = 0;
+      fpsTracker.reset(0);
+      animId = requestAnimationFrame(animate);
+    };
+
+    syncLoopRef.current = () => {
+      if (shouldRun()) {
+        startLoop();
+      } else {
+        stopLoop();
+        renderer.render(scene, camera);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) {
+        startLoop();
+      } else {
+        stopLoop();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    const onReducedMotionChange = (ev: MediaQueryListEvent) => {
+      prefersReduced = ev.matches;
+    };
+    reducedMotionMq?.addEventListener?.('change', onReducedMotionChange);
+
+    const intersectionObserver =
+      typeof IntersectionObserver !== 'undefined'
+        ? new IntersectionObserver(
+            (entries) => {
+              const visible = entries.some(
+                (entry) => entry.isIntersecting && entry.intersectionRatio >= 0.05
+              );
+              isInViewport = visible;
+              if (visible) {
+                startLoop();
+              } else {
+                stopLoop();
+              }
+            },
+            { threshold: 0.05 }
+          )
+        : null;
+    intersectionObserver?.observe(container);
+
+    renderer.render(scene, camera);
+    if (shouldRun()) {
+      startLoop();
+    } else {
+      stopLoop();
+    }
 
     return () => {
-      cancelAnimationFrame(animId);
+      syncLoopRef.current = null;
+      stopLoop();
       resizeObserver.disconnect();
+      intersectionObserver?.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      reducedMotionMq?.removeEventListener?.('change', onReducedMotionChange);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
-      clearGroup(dagGroup);
-      clearGroup(gossipGroup);
-      clearGroup(monolithGroup);
-      clearGroup(barriersGroup);
+
+      const disposedGeos = new Set<THREE.BufferGeometry>();
+      const disposedMats = new Set<THREE.Material>();
+      const disposedTexs = new Set<THREE.Texture>();
+      scene.traverse((obj) => {
+        const node = obj as {
+          geometry?: THREE.BufferGeometry;
+          material?: THREE.Material | THREE.Material[];
+        };
+        if (node.geometry && !disposedGeos.has(node.geometry)) {
+          node.geometry.dispose();
+          disposedGeos.add(node.geometry);
+        }
+        if (node.material) {
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          for (const mat of mats) {
+            for (const val of Object.values(mat)) {
+              if (val && typeof val === 'object' && 'isTexture' in val) {
+                const tex = val as THREE.Texture;
+                if (!disposedTexs.has(tex)) {
+                  tex.dispose();
+                  disposedTexs.add(tex);
+                }
+              }
+            }
+            if (!disposedMats.has(mat)) {
+              mat.dispose();
+              disposedMats.add(mat);
+            }
+          }
+        }
+      });
       renderer.dispose();
       container.replaceChildren();
     };
@@ -569,6 +750,13 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         )}
 
         <div className="scene-hud-top-left">
+          <span
+            className={`fps-telemetry-pill ${isPaused ? 'paused' : ''}`}
+            title={locale === 'VI' ? 'Tần số khung hình 3D trực tiếp' : 'Live 3D Frame Telemetry'}
+          >
+            <span className="fps-dot" aria-hidden="true" />
+            <span ref={fpsPillRef}>{isPaused ? 'PAUSED | 0.0 ms' : '60 FPS | 16.7 ms'}</span>
+          </span>
           {(['CAUSAL_DAG', 'REPLICA_TOP', 'MERGE_BRIDGE'] as CameraPreset[]).map((key) => (
             <button
               key={key}
@@ -579,6 +767,27 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
               {presetLabels[key]}
             </button>
           ))}
+          {onTogglePause && (
+            <button
+              type="button"
+              className={`btn btn-sm ${isPaused ? 'btn-amber' : ''}`}
+              onClick={onTogglePause}
+              title="Space"
+              aria-pressed={isPaused}
+            >
+              {isPaused ? (locale === 'VI' ? 'CHẠY' : 'PLAY') : locale === 'VI' ? 'DỪNG' : 'PAUSE'}
+            </button>
+          )}
+          {onResetCamera && (
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={onResetCamera}
+              title="R"
+            >
+              {locale === 'VI' ? 'ĐẶT LẠI' : 'RESET'}
+            </button>
+          )}
         </div>
 
         <div className="scene-hud-inspector">

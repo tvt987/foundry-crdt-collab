@@ -5,7 +5,7 @@ import {
   DEFAULT_REPLICA_IDS,
   MetricsPoint
 } from '../engines/crdtEngine';
-import { WorkbenchCopy } from '../i18n/translations';
+import { Locale, WorkbenchCopy } from '../i18n/translations';
 import { OpLogMetricsChart } from './OpLogMetricsChart';
 
 const LazyCausalDag3D = lazy(() =>
@@ -18,6 +18,11 @@ interface SplitBrainArenaProps {
   metricsHistory: MetricsPoint[];
   healPulseId: number;
   copy: WorkbenchCopy;
+  locale: Locale;
+  isScenePaused: boolean;
+  onToggleScenePause: () => void;
+  cameraResetSeq: number;
+  onResetCamera: () => void;
   onSeverLinks: () => void;
   onRunStorm: () => void;
   onHealConverge: () => void;
@@ -43,6 +48,11 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
   metricsHistory,
   healPulseId,
   copy,
+  locale,
+  isScenePaused,
+  onToggleScenePause,
+  cameraResetSeq,
+  onResetCamera,
   onSeverLinks,
   onRunStorm,
   onHealConverge,
@@ -89,6 +99,11 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
             operations={operations}
             healPulseId={healPulseId}
             copy={copy}
+            locale={locale}
+            isPaused={isScenePaused}
+            onTogglePause={onToggleScenePause}
+            cameraResetSeq={cameraResetSeq}
+            onResetCamera={onResetCamera}
           />
         </Suspense>
 

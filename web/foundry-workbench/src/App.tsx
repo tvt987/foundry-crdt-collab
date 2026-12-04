@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ClusterGcSummary,
   SplitBrainCluster,
@@ -6,6 +6,7 @@ import {
 } from './engines/crdtEngine';
 import { Locale, TRANSLATIONS } from './i18n/translations';
 import { SplitBrainArena } from './components/SplitBrainArena';
+import { matchStudioShortcut } from './utils/studioMotion';
 
 const LazyRgaSpatialInspector = lazy(() =>
   import('./components/RgaSpatialInspector').then((m) => ({ default: m.RgaSpatialInspector }))
@@ -23,6 +24,7 @@ const LazyMoveTreeWorkbench = lazy(() =>
 );
 
 type WorkbenchTab = 'ARENA' | 'INSPECTOR' | 'PROOF' | 'DELTA' | 'MOVETREE';
+const WORKBENCH_TABS: readonly WorkbenchTab[] = ['ARENA', 'INSPECTOR', 'PROOF', 'DELTA', 'MOVETREE'];
 
 const COLOR_CYCLE = ['#3730A3', '#059669', '#DC2626', '#D97706', '#0F766E'];
 const RENAME_BANK: Record<string, string[]> = {
@@ -50,6 +52,39 @@ export const App: React.FC = () => {
   const [selectedReplicaId, setSelectedReplicaId] = useState<string>('SGN');
   const [healPulseId, setHealPulseId] = useState(0);
   const [lastGcSummary, setLastGcSummary] = useState<ClusterGcSummary | null>(null);
+  const [isScenePaused, setIsScenePaused] = useState(false);
+  const [cameraResetSeq, setCameraResetSeq] = useState(0);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      const action = matchStudioShortcut(ev, WORKBENCH_TABS.length);
+      if (!action) return;
+      switch (action.type) {
+        case 'tab':
+          setActiveTab(WORKBENCH_TABS[action.index]);
+          break;
+        case 'togglePlay':
+          ev.preventDefault();
+          setIsScenePaused((prev) => !prev);
+          break;
+        case 'resetCamera':
+          setCameraResetSeq((n) => n + 1);
+          break;
+        case 'toggleLocale':
+          setLocale((prev) => (prev === 'EN' ? 'VI' : 'EN'));
+          break;
+        case 'toggleShortcuts':
+          setShowShortcuts((prev) => !prev);
+          break;
+        case 'closeShortcuts':
+          setShowShortcuts(false);
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const renameIdxRef = useRef<Record<string, number>>({ SGN: 0, TYO: 0, SFO: 0 });
   const colorIdxRef = useRef<Record<string, number>>({ SGN: 0, TYO: 1, SFO: 2 });
   const addedBlockCounterRef = useRef(1);
@@ -258,6 +293,17 @@ export const App: React.FC = () => {
               </button>
             </div>
 
+            <button
+              type="button"
+              className={`shortcut-trigger-btn ${showShortcuts ? 'active' : ''}`}
+              aria-expanded={showShortcuts}
+              aria-label={locale === 'VI' ? 'Phím tắt Studio (?)' : 'Studio Keyboard Shortcuts (?)'}
+              title={locale === 'VI' ? 'Phím tắt (?)' : 'Keyboard Shortcuts (?)'}
+              onClick={() => setShowShortcuts((prev) => !prev)}
+            >
+              ?
+            </button>
+
             <div
               className={`status-pill ${
                 snapshot.converged ? 'converged' : snapshot.partitioned ? 'diverged' : 'partitioned'
@@ -370,6 +416,11 @@ export const App: React.FC = () => {
             metricsHistory={metricsHistory}
             healPulseId={healPulseId}
             copy={copy}
+            locale={locale}
+            isScenePaused={isScenePaused}
+            onToggleScenePause={() => setIsScenePaused((prev) => !prev)}
+            cameraResetSeq={cameraResetSeq}
+            onResetCamera={() => setCameraResetSeq((n) => n + 1)}
             onSeverLinks={handleSeverLinks}
             onRunStorm={handleRunStorm}
             onHealConverge={handleHealConverge}
@@ -435,6 +486,45 @@ export const App: React.FC = () => {
         <span>{copy.footerLeft}</span>
         <span>{copy.footerRight}</span>
       </footer>
+
+      {showShortcuts && (
+        <aside
+          className="studio-shortcut-pill"
+          role="dialog"
+          aria-label={locale === 'VI' ? 'Phím tắt Studio' : 'Studio Keyboard Shortcuts'}
+        >
+          <div className="shortcut-pill-head">
+            <span className="shortcut-pill-title">
+              {locale === 'VI' ? 'PHÍM TẮT STUDIO' : 'STUDIO SHORTCUTS'}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setShowShortcuts(false)}
+              aria-label="Close shortcuts"
+            >
+              ESC
+            </button>
+          </div>
+          <div className="shortcut-pill-grid">
+            <span className="shortcut-item">
+              <kbd>1-5</kbd> {locale === 'VI' ? 'Chuyển tab' : 'Switch tabs'}
+            </span>
+            <span className="shortcut-item">
+              <kbd>Space</kbd> {locale === 'VI' ? 'Chạy / Dừng 3D' : 'Play / Pause 3D'}
+            </span>
+            <span className="shortcut-item">
+              <kbd>R</kbd> {locale === 'VI' ? 'Đặt lại camera' : 'Reset camera'}
+            </span>
+            <span className="shortcut-item">
+              <kbd>L</kbd> {locale === 'VI' ? 'Đổi EN / VI' : 'Toggle EN / VI'}
+            </span>
+            <span className="shortcut-item">
+              <kbd>?</kbd> {locale === 'VI' ? 'Bảng phím tắt' : 'Toggle legend'}
+            </span>
+          </div>
+        </aside>
+      )}
     </div>
   );
 };

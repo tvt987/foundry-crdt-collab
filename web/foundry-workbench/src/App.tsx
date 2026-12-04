@@ -4,11 +4,14 @@ import {
   SplitBrainCluster,
   verifyStrongEventualConsistency
 } from './engines/crdtEngine';
+import { measureLiveClusterDeltaSavings } from './engines/deltaAntiEntropyEngine';
+import { Locale, TRANSLATIONS } from './i18n/translations';
 import { SplitBrainArena } from './components/SplitBrainArena';
 import { RgaSpatialInspector } from './components/RgaSpatialInspector';
 import { SecProofWorkbench } from './components/SecProofWorkbench';
+import { DeltaAntiEntropyWorkbench } from './components/DeltaAntiEntropyWorkbench';
 
-type WorkbenchTab = 'ARENA' | 'INSPECTOR' | 'PROOF';
+type WorkbenchTab = 'ARENA' | 'INSPECTOR' | 'PROOF' | 'DELTA';
 
 const COLOR_CYCLE = ['#3730A3', '#059669', '#DC2626', '#D97706', '#0F766E'];
 const RENAME_BANK: Record<string, string[]> = {
@@ -20,7 +23,7 @@ const RENAME_BANK: Record<string, string[]> = {
 function createInitialCluster(): SplitBrainCluster {
   const cluster = new SplitBrainCluster();
   cluster.seedBaselineBlueprint();
-  cluster.runConcurrentEditStorm(true); // Opens in live split-brain state ready to edit or heal
+  cluster.runConcurrentEditStorm(true);
   return cluster;
 }
 
@@ -31,6 +34,7 @@ export const App: React.FC = () => {
   }
 
   const [revision, setRevision] = useState(0);
+  const [locale, setLocale] = useState<Locale>('EN');
   const [activeTab, setActiveTab] = useState<WorkbenchTab>('ARENA');
   const [selectedReplicaId, setSelectedReplicaId] = useState<string>('SGN');
   const [healPulseId, setHealPulseId] = useState(0);
@@ -40,7 +44,7 @@ export const App: React.FC = () => {
   const addedBlockCounterRef = useRef(1);
 
   const bump = () => setRevision((r) => r + 1);
-
+  const copy = TRANSLATIONS[locale];
   const cluster = clusterRef.current;
 
   const snapshot = useMemo(() => {
@@ -67,6 +71,11 @@ export const App: React.FC = () => {
     void revision;
     return verifyStrongEventualConsistency(allOperations);
   }, [allOperations, revision]);
+
+  const liveBandwidth = useMemo(() => {
+    void revision;
+    return measureLiveClusterDeltaSavings(cluster.replicas);
+  }, [cluster, revision]);
 
   const jsonExport = useMemo(() => {
     void revision;
@@ -205,34 +214,50 @@ export const App: React.FC = () => {
       {/* Top Architectural Title Block */}
       <header className="title-block">
         <div>
-          <div className="title-kicker">
-            FOUNDRY CRDT // LOCAL-FIRST MULTIPLAYER ENGINE (RGA + LWW-ELEMENT-SET + HLC / VECTOR CLOCK)
-          </div>
-          <h1 className="title-heading">Offline Split-Brain Convergence Workbench</h1>
-          <p className="title-sub">
-            Deterministic state-based & operation-based CRDT engine with zero central OT lock-in. Partition
-            Saigon-Edge, Tokyo-Studio, and SanFrancisco-HQ, apply conflicting text and spatial mutations, and prove
-            exact SHA-256 canonical convergence across all permutations.
-          </p>
+          <div className="title-kicker">{copy.kicker}</div>
+          <h1 className="title-heading">{copy.title}</h1>
+          <p className="title-sub">{copy.subtitle}</p>
         </div>
 
         <div className="title-meta">
-          <div
-            className={`status-pill ${
-              snapshot.converged ? 'converged' : snapshot.partitioned ? 'diverged' : 'partitioned'
-            }`}
-          >
-            <span className="status-dot" />
-            {snapshot.converged
-              ? 'HASH(SGN) == HASH(TYO) == HASH(SFO)'
-              : snapshot.partitioned
-                ? 'SPLIT-BRAIN PARTITION ACTIVE'
-                : 'SYNC REQUIRED'}
+          <div className="title-meta-row">
+            <div className="lang-toggle" role="group" aria-label="Language switch">
+              <button
+                type="button"
+                className={`lang-btn ${locale === 'EN' ? 'active' : ''}`}
+                aria-pressed={locale === 'EN'}
+                onClick={() => setLocale('EN')}
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                className={`lang-btn ${locale === 'VI' ? 'active' : ''}`}
+                aria-pressed={locale === 'VI'}
+                onClick={() => setLocale('VI')}
+              >
+                VI
+              </button>
+            </div>
+
+            <div
+              className={`status-pill ${
+                snapshot.converged ? 'converged' : snapshot.partitioned ? 'diverged' : 'partitioned'
+              }`}
+            >
+              <span className="status-dot" />
+              {snapshot.converged
+                ? copy.statusConverged
+                : snapshot.partitioned
+                  ? copy.statusPartitioned
+                  : copy.statusSyncRequired}
+            </div>
           </div>
+
           <div className="digest-summary">
             {snapshot.convergedHash
-              ? `CONVERGED SHA-256: ${snapshot.convergedHash.slice(0, 24)}...`
-              : `DIVERGED HASHES: SGN:${snapshot.replicas.SGN.stateHash.slice(0, 8)} | TYO:${snapshot.replicas.TYO.stateHash.slice(0, 8)} | SFO:${snapshot.replicas.SFO.stateHash.slice(0, 8)}`}
+              ? `${copy.digestConvergedPrefix} ${snapshot.convergedHash.slice(0, 24)}...`
+              : `${copy.digestDivergedPrefix} SGN:${snapshot.replicas.SGN.stateHash.slice(0, 8)} | TYO:${snapshot.replicas.TYO.stateHash.slice(0, 8)} | SFO:${snapshot.replicas.SFO.stateHash.slice(0, 8)}`}
           </div>
         </div>
       </header>
@@ -240,57 +265,72 @@ export const App: React.FC = () => {
       {/* Architectural Telemetry Strip */}
       <div className="telemetry-strip">
         <div className="telemetry-cell">
-          <div className="telemetry-label">MESH TOPOLOGY</div>
+          <div className="telemetry-label">{copy.kpiMeshTopology}</div>
           <div className={`telemetry-value ${snapshot.partitioned ? 'vermilion' : 'forest'}`}>
-            {snapshot.partitioned ? 'SEVERED (3x)' : 'FULL MESH'}
+            {snapshot.partitioned ? copy.kpiSevered : copy.kpiFullMesh}
           </div>
         </div>
         <div className="telemetry-cell">
-          <div className="telemetry-label">CONVERGENCE PARITY</div>
+          <div className="telemetry-label">{copy.kpiConvergenceParity}</div>
           <div className={`telemetry-value ${snapshot.converged ? 'forest' : 'amber'}`}>
-            {snapshot.converged ? '100% LOCKED' : '3-WAY DRIFT'}
+            {snapshot.converged ? copy.kpiLocked : copy.kpiDrift}
           </div>
         </div>
         <div className="telemetry-cell">
-          <div className="telemetry-label">UNIQUE CAUSAL OPS</div>
+          <div className="telemetry-label">{copy.kpiUniqueOps}</div>
           <div className="telemetry-value indigo">{snapshot.totalUniqueOps}</div>
         </div>
         <div className="telemetry-cell">
-          <div className="telemetry-label">STABILITY HORIZON</div>
+          <div className="telemetry-label">{copy.kpiStabilityHorizon}</div>
           <div className="telemetry-value">L-{snapshot.stabilityHorizon}</div>
         </div>
         <div className="telemetry-cell">
-          <div className="telemetry-label">RGA TOMBSTONES</div>
+          <div className="telemetry-label">{copy.kpiRgaTombstones}</div>
           <div className={`telemetry-value ${maxTombstones > 0 ? 'amber' : 'forest'}`}>{maxTombstones}</div>
         </div>
         <div className="telemetry-cell">
-          <div className="telemetry-label">RGA HEAP FOOTPRINT</div>
+          <div className="telemetry-label">{copy.kpiRgaHeap}</div>
           <div className="telemetry-value">{(maxBytes / 1024).toFixed(2)} KB</div>
         </div>
       </div>
 
-      {/* 3 Rich Interactive Workbench Tabs */}
-      <nav className="tab-bar" aria-label="Workbench Views">
+      {/* 4 Rich Interactive Workbench Tabs */}
+      <nav className="tab-bar" role="tablist" aria-label="Workbench Views">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'ARENA'}
           className={`tab-btn ${activeTab === 'ARENA' ? 'active' : ''}`}
           onClick={() => setActiveTab('ARENA')}
         >
-          01 // 3D CAUSAL VECTOR-CLOCK DAG & SPLIT-BRAIN ARENA
+          {copy.tabArena}
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'INSPECTOR'}
           className={`tab-btn ${activeTab === 'INSPECTOR' ? 'active' : ''}`}
           onClick={() => setActiveTab('INSPECTOR')}
         >
-          02 // RGA SEQUENCE & LWW SPATIAL OBJECT INSPECTOR
+          {copy.tabInspector}
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'PROOF'}
           className={`tab-btn ${activeTab === 'PROOF' ? 'active' : ''}`}
           onClick={() => setActiveTab('PROOF')}
         >
-          03 // STRONG EVENTUAL CONSISTENCY PROOF & SYNC EXPORT
+          {copy.tabProof}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'DELTA'}
+          className={`tab-btn ${activeTab === 'DELTA' ? 'active' : ''}`}
+          onClick={() => setActiveTab('DELTA')}
+        >
+          {copy.tabDelta}
         </button>
       </nav>
 
@@ -302,6 +342,7 @@ export const App: React.FC = () => {
             operations={allOperations}
             metricsHistory={metricsHistory}
             healPulseId={healPulseId}
+            copy={copy}
             onSeverLinks={handleSeverLinks}
             onRunStorm={handleRunStorm}
             onHealConverge={handleHealConverge}
@@ -323,6 +364,7 @@ export const App: React.FC = () => {
             onSelectReplica={setSelectedReplicaId}
             rgaNodes={selectedRgaNodes}
             lastGcSummary={lastGcSummary}
+            copy={copy}
             onTombstoneNode={handleTombstoneNode}
             onTriggerGc={handleTriggerGc}
             onDeleteSpatial={handleDeleteSpatial}
@@ -335,13 +377,24 @@ export const App: React.FC = () => {
             onRerunProof={bump}
             jsonExport={jsonExport}
             binaryExport={binaryExport}
+            copy={copy}
+          />
+        )}
+
+        {activeTab === 'DELTA' && (
+          <DeltaAntiEntropyWorkbench
+            snapshot={snapshot}
+            operations={allOperations}
+            secProof={secProof}
+            liveBandwidth={liveBandwidth}
+            copy={copy}
           />
         )}
       </main>
 
       <footer className="footer-bar">
-        <span>FOUNDRY CRDT COLLAB // .NET 10 RELAY + TYPESCRIPT DETERMINISTIC ENGINE TWIN</span>
-        <span>ENGINE PARITY: RGA TREE + LWW-ELEMENT-SET + HLC/VC + FIPS 180-4 SHA-256</span>
+        <span>{copy.footerLeft}</span>
+        <span>{copy.footerRight}</span>
       </footer>
     </div>
   );

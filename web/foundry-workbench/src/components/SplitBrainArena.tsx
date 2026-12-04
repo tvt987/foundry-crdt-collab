@@ -5,6 +5,7 @@ import {
   DEFAULT_REPLICA_IDS,
   MetricsPoint
 } from '../engines/crdtEngine';
+import { WorkbenchCopy } from '../i18n/translations';
 import { CausalDag3D } from './CausalDag3D';
 import { OpLogMetricsChart } from './OpLogMetricsChart';
 
@@ -13,6 +14,7 @@ interface SplitBrainArenaProps {
   operations: CrdtOperation[];
   metricsHistory: MetricsPoint[];
   healPulseId: number;
+  copy: WorkbenchCopy;
   onSeverLinks: () => void;
   onRunStorm: () => void;
   onHealConverge: () => void;
@@ -37,6 +39,7 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
   operations,
   metricsHistory,
   healPulseId,
+  copy,
   onSeverLinks,
   onRunStorm,
   onHealConverge,
@@ -54,55 +57,49 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
       {/* 3D Causal Vector-Clock DAG Spec Sheet */}
       <div className="spec-sheet">
         <div className="sheet-header">
-          <h2 className="sheet-title">3D CAUSAL VECTOR-CLOCK DAG & 3-REPLICA SYNC MESH</h2>
+          <h2 className="sheet-title">{copy.arena3dTitle}</h2>
           <div className="action-bar">
             <button type="button" className="btn btn-vermilion" onClick={onSeverLinks}>
-              SEVER NETWORK LINKS
+              {copy.btnSeverLinks}
             </button>
             <button type="button" className="btn btn-amber" onClick={onRunStorm}>
-              RUN CONCURRENT EDIT STORM
+              {copy.btnRunStorm}
             </button>
             <button type="button" className="btn btn-forest" onClick={onHealConverge}>
-              HEAL PARTITION & CONVERGE
+              {copy.btnHealConverge}
             </button>
             <button type="button" className="btn" onClick={onResetBaseline}>
-              RESET BASELINE
+              {copy.btnResetBaseline}
             </button>
           </div>
         </div>
 
-        <CausalDag3D snapshot={snapshot} operations={operations} healPulseId={healPulseId} />
+        <CausalDag3D
+          snapshot={snapshot}
+          operations={operations}
+          healPulseId={healPulseId}
+          copy={copy}
+        />
 
-        <div
-          style={{
-            padding: '10px 18px',
-            display: 'flex',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12,
-            background: 'var(--sheet-subtle)',
-            fontFamily: 'var(--font-mono)',
-            fontSize: 11,
-            color: 'var(--ink-secondary)'
-          }}
-        >
+        <div className="mesh-status-footer">
           <div>
-            MESH LINKS:{' '}
+            {copy.meshLinksLabel}{' '}
             {Object.entries(snapshot.activeLinks).map(([link, up]) => (
               <span
                 key={link}
                 style={{
                   marginLeft: 10,
                   color: up ? 'var(--forest)' : 'var(--vermilion)',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  display: 'inline-block'
                 }}
               >
-                [{link}: {up ? 'UP' : 'SEVERED'}]
+                [{link}: {up ? copy.linkUp : copy.linkSevered}]
               </span>
             ))}
           </div>
           <div>
-            STABILITY VECTOR:{' '}
+            {copy.stabilityVectorLabel}{' '}
             <strong style={{ color: 'var(--indigo)' }}>
               SGN:{snapshot.stabilityVector.SGN ?? 0} | TYO:{snapshot.stabilityVector.TYO ?? 0} | SFO:
               {snapshot.stabilityVector.SFO ?? 0}
@@ -117,6 +114,16 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
           const rep = snapshot.replicas[rId];
           const primaryEl = rep.spatialElements[0];
 
+          // Dynamically expand viewBox so spatial nodes like NODE-POP-* or added blocks NEVER clip
+          const vbWidth = Math.max(
+            420,
+            ...rep.spatialElements.map((e) => Math.ceil(e.x + e.width + 20))
+          );
+          const vbHeight = Math.max(
+            278,
+            ...rep.spatialElements.map((e) => Math.ceil(e.y + e.height + 20))
+          );
+
           return (
             <section
               key={rId}
@@ -129,14 +136,14 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                   </div>
                 </div>
                 <span className={`replica-badge ${snapshot.partitioned ? 'isolated' : 'online'}`}>
-                  {snapshot.partitioned ? 'PARTITIONED' : 'MESH ONLINE'}
+                  {snapshot.partitioned ? copy.badgePartitioned : copy.badgeOnline}
                 </span>
               </div>
 
               <div className="replica-body">
                 <div className={`hash-chip ${snapshot.converged ? 'converged' : 'diverged'}`}>
-                  <div style={{ fontSize: 9.5, letterSpacing: '0.08em', opacity: 0.85, marginBottom: 2 }}>
-                    SHA-256 CANONICAL DIGEST {snapshot.converged ? '[LOCKED IDENTICAL]' : '[DIVERGED]'}
+                  <div style={{ fontSize: 9.5, letterSpacing: '0.08em', opacity: 0.9, marginBottom: 2 }}>
+                    SHA-256 CANONICAL DIGEST {snapshot.converged ? copy.digestLocked : copy.digestDiverged}
                   </div>
                   <strong>{rep.stateHash}</strong>
                 </div>
@@ -151,26 +158,18 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
 
                 {/* Live Collaborative RGA Sequence Input */}
                 <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      marginBottom: 5,
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 10.5,
-                      color: 'var(--ink-muted)'
-                    }}
-                  >
-                    <span>RGA SEQUENCE BUFFER ({rep.rgaLiveNodes} LIVE / {rep.rgaTombstones} TOMB)</span>
-                    <div style={{ display: 'flex', gap: 4 }}>
+                  <div className="rga-buffer-head">
+                    <span>
+                      {copy.rgaBufferLabel} ({rep.rgaLiveNodes} LIVE / {rep.rgaTombstones} TOMB)
+                    </span>
+                    <div className="action-bar" style={{ gap: 4 }}>
                       <button
                         type="button"
                         className="btn btn-sm"
                         onClick={() => onQuickPrefix(rId)}
                         title="Insert concurrent prefix at index 0"
                       >
-                        +PREFIX
+                        {copy.btnPrefix}
                       </button>
                       <button
                         type="button"
@@ -178,7 +177,7 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                         onClick={() => onQuickDeleteLast(rId)}
                         title="Tombstone last visible character"
                       >
-                        -DEL
+                        {copy.btnDel}
                       </button>
                     </div>
                   </div>
@@ -193,16 +192,22 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                 {/* Live Spatial LWW-Element-Set Blueprint Canvas */}
                 <div className="mini-canvas-box">
                   <div className="mini-canvas-label">
-                    <span>LWW-ELEMENT-SET BLUEPRINT ({rep.spatialElements.length} OBJECTS)</span>
-                    <span>FIELD-LEVEL MERGE</span>
+                    <span>
+                      {copy.spatialBlueprintLabel} ({rep.spatialElements.length})
+                    </span>
+                    <span>{copy.fieldLevelMerge}</span>
                   </div>
-                  <svg viewBox="0 0 420 265" style={{ width: '100%', height: 175, display: 'block' }}>
+                  <svg
+                    viewBox={`0 0 ${vbWidth} ${vbHeight}`}
+                    preserveAspectRatio="xMidYMid meet"
+                    style={{ width: '100%', height: 186, display: 'block' }}
+                  >
                     <defs>
                       <pattern id={`grid-${rId}`} width="24" height="24" patternUnits="userSpaceOnUse">
                         <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#e5e0d7" strokeWidth="0.8" />
                       </pattern>
                     </defs>
-                    <rect width="420" height="265" fill={`url(#grid-${rId})`} />
+                    <rect width={vbWidth} height={vbHeight} fill={`url(#grid-${rId})`} />
                     {rep.spatialElements.map((el) => (
                       <g key={el.id}>
                         <rect
@@ -217,7 +222,7 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                         <rect x={el.x} y={el.y} width="6" height={el.height} fill={el.fill} />
                         <text
                           x={el.x + 14}
-                          y={el.y + 22}
+                          y={el.y + 20}
                           fontFamily="JetBrains Mono"
                           fontSize="10"
                           fontWeight="700"
@@ -227,8 +232,8 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                         </text>
                         <text
                           x={el.x + 14}
-                          y={el.y + 39}
-                          fontFamily="Space Grotesk"
+                          y={el.y + 36}
+                          fontFamily="Space Grotesk, Inter, sans-serif"
                           fontSize="12"
                           fontWeight="600"
                           fill="#1c1917"
@@ -237,10 +242,10 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                         </text>
                         <text
                           x={el.x + 14}
-                          y={el.y + 54}
+                          y={el.y + Math.min(el.height - 6, 51)}
                           fontFamily="JetBrains Mono"
-                          fontSize="9"
-                          fill="#78716c"
+                          fontSize="9.5"
+                          fill="#57534e"
                         >
                           ({Math.round(el.x)}, {Math.round(el.y)})
                         </text>
@@ -264,26 +269,26 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
                           className="btn btn-sm"
                           onClick={() => onSpatialNudge(rId, primaryEl.id)}
                         >
-                          DRAG {primaryEl.id}
+                          {copy.btnDrag} {primaryEl.id}
                         </button>
                         <button
                           type="button"
                           className="btn btn-sm"
                           onClick={() => onSpatialRename(rId, primaryEl.id)}
                         >
-                          RENAME
+                          {copy.btnRename}
                         </button>
                         <button
                           type="button"
                           className="btn btn-sm"
                           onClick={() => onSpatialColor(rId, primaryEl.id)}
                         >
-                          RECOLOR
+                          {copy.btnRecolor}
                         </button>
                       </>
                     )}
                     <button type="button" className="btn btn-sm btn-indigo" onClick={() => onSpatialAdd(rId)}>
-                      +BLOCK
+                      {copy.btnAddBlock}
                     </button>
                   </div>
                 </div>
@@ -294,7 +299,7 @@ export const SplitBrainArena: React.FC<SplitBrainArenaProps> = ({
       </div>
 
       {/* Secondary Analytical Visualization */}
-      <OpLogMetricsChart history={metricsHistory} />
+      <OpLogMetricsChart history={metricsHistory} copy={copy} />
     </div>
   );
 };

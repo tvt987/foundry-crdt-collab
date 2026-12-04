@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: Foundry CRDT Relay API
-  version: 1.0.0
+  version: 2.0.0
   description: >-
     Local-First Multiplayer CRDT Relay Engine implementing RGA Sequence CRDT,
     LWW-Element-Set + LWW-Register Spatial Map, Hybrid Logical Clocks (HLC),
     Vector Clocks, 3-Replica Split-Brain Partition Simulation, Safe Causal Tombstone GC,
-    and Strong Eventual Consistency (SEC) 6-Permutation Verification.
+    Strong Eventual Consistency (SEC) 6-Permutation Verification, and v2.0 Merkle-Clock
+    Delta-State Anti-Entropy Bandwidth Benchmarking & Chaotic WAN Convergence Proofs.
   license:
     name: MIT
 servers:
@@ -100,6 +101,26 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SecVerificationResult'
+
+  /api/v1/crdt/delta-benchmark:
+    post:
+      summary: Benchmark Naive Full-State Snapshot Sync vs Merkle-Clock Delta-State Anti-Entropy across 100..50,000 ops and optionally execute chaotic WAN convergence proof
+      operationId: runDeltaBenchmark
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeltaBenchmarkRequest'
+      responses:
+        '200':
+          description: Wire-byte comparison curve and optional 3-replica chaotic network delivery convergence proof
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeltaBenchmarkResponse'
+        '400':
+          description: Invalid churnRate, replicaCount, or operationCounts parameter
 
 components:
   schemas:
@@ -350,3 +371,134 @@ components:
         permutations:
           type: array
           items: { $ref: '#/components/schemas/PermutationProofEntry' }
+
+    DeltaBenchmarkRequest:
+      type: object
+      properties:
+        churnRate: { type: number, default: 0.05, description: 'Offline churn fraction in (0, 1]' }
+        replicaCount: { type: integer, default: 3, minimum: 2, maximum: 64 }
+        merkleBucketCount: { type: integer, default: 16, minimum: 4, maximum: 64 }
+        operationCounts:
+          type: ['array', 'null']
+          items: { type: integer, minimum: 1 }
+        includeChaosProof: { type: boolean, default: true }
+        chaosSeed: { type: integer, default: 202604 }
+        duplicationFactor: { type: integer, default: 3, minimum: 1, maximum: 6 }
+        dropRate: { type: number, default: 0.25, minimum: 0.0, maximum: 0.75 }
+        reorderIntensity: { type: number, default: 0.85, minimum: 0.0, maximum: 1.0 }
+        operations:
+          type: ['array', 'null']
+          items: { $ref: '#/components/schemas/CrdtOperation' }
+
+    BandwidthCurvePoint:
+      type: object
+      required:
+        - totalOps
+        - deltaOps
+        - churnRate
+        - naiveFullStateBytes
+        - deltaCompactBytes
+        - deltaJsonBytes
+        - compactReductionPercent
+        - jsonReductionPercent
+        - meshFullStateBytes
+        - meshDeltaCompactBytes
+      properties:
+        totalOps: { type: integer }
+        deltaOps: { type: integer }
+        churnRate: { type: number }
+        naiveFullStateBytes: { type: integer, format: int64 }
+        deltaCompactBytes: { type: integer, format: int64 }
+        deltaJsonBytes: { type: integer, format: int64 }
+        compactReductionPercent: { type: number }
+        jsonReductionPercent: { type: number }
+        meshFullStateBytes: { type: integer, format: int64 }
+        meshDeltaCompactBytes: { type: integer, format: int64 }
+
+    DeltaBandwidthBenchmarkResult:
+      type: object
+      required:
+        - churnRate
+        - replicaCount
+        - merkleBucketCount
+        - averageCompactReductionPercent
+        - peakCompactReductionPercent
+        - averageJsonReductionPercent
+        - curve
+      properties:
+        churnRate: { type: number }
+        replicaCount: { type: integer }
+        merkleBucketCount: { type: integer }
+        averageCompactReductionPercent: { type: number }
+        peakCompactReductionPercent: { type: number }
+        averageJsonReductionPercent: { type: number }
+        curve:
+          type: array
+          items: { $ref: '#/components/schemas/BandwidthCurvePoint' }
+
+    ReplicaChaosTrace:
+      type: object
+      required:
+        - replicaId
+        - displayName
+        - packetsSent
+        - packetsDropped
+        - duplicatesInjected
+        - duplicatesIgnoredByIdempotence
+        - outOfOrderDeliveries
+        - antiEntropyRepairRounds
+        - opsNewlyApplied
+        - divergentMerkleBucketsRepaired
+        - finalStateHash
+        - visibleText
+        - matchesCanonical
+      properties:
+        replicaId: { type: string }
+        displayName: { type: string }
+        packetsSent: { type: integer }
+        packetsDropped: { type: integer }
+        duplicatesInjected: { type: integer }
+        duplicatesIgnoredByIdempotence: { type: integer }
+        outOfOrderDeliveries: { type: integer }
+        antiEntropyRepairRounds: { type: integer }
+        opsNewlyApplied: { type: integer }
+        divergentMerkleBucketsRepaired: { type: integer }
+        finalStateHash: { type: string }
+        visibleText: { type: string }
+        matchesCanonical: { type: boolean }
+
+    ChaosNetworkProofResult:
+      type: object
+      required:
+        - seed
+        - duplicationFactor
+        - dropRate
+        - reorderIntensity
+        - totalUniqueOperations
+        - canonicalStateHash
+        - canonicalVisibleText
+        - allReplicasConverged
+        - replicas
+      properties:
+        seed: { type: integer }
+        duplicationFactor: { type: integer }
+        dropRate: { type: number }
+        reorderIntensity: { type: number }
+        totalUniqueOperations: { type: integer }
+        canonicalStateHash: { type: string }
+        canonicalVisibleText: { type: string }
+        allReplicasConverged: { type: boolean }
+        replicas:
+          type: array
+          items: { $ref: '#/components/schemas/ReplicaChaosTrace' }
+
+    DeltaBenchmarkResponse:
+      type: object
+      required: [schemaVersion, bandwidthBenchmark]
+      properties:
+        schemaVersion: { type: string, example: 'foundry.crdt.delta-benchmark.v2' }
+        bandwidthBenchmark: { $ref: '#/components/schemas/DeltaBandwidthBenchmarkResult' }
+        chaosNetworkProof:
+          oneOf:
+            - $ref: '#/components/schemas/ChaosNetworkProofResult'
+            - type: 'null'

@@ -33,6 +33,8 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.NotNull(body);
         Assert.Equal("foundry-crdt-relay", body!.Service);
         Assert.Equal("healthy", body.Status);
+        Assert.Equal("2.0.0", body.Version);
+        Assert.Contains("DeltaAntiEntropy", body.Engine, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -120,5 +122,81 @@ public sealed class ApiEndpointTests : IClassFixture<WebApplicationFactory<Progr
         Assert.True(body.IdempotenceVerified);
         Assert.True(body.ReverseOrderVerified);
         Assert.Equal(8, body.Permutations.Count);
+    }
+
+    [Fact]
+    public async Task DeltaBenchmarkEndpoint_DefaultRequest_ReturnsFullCurveAndConvergedChaosProof()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/delta-benchmark",
+            new DeltaBenchmarkRequest(),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<DeltaBenchmarkResponse>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.Equal("foundry.crdt.delta-benchmark.v2", body!.SchemaVersion);
+        Assert.Equal(8, body.BandwidthBenchmark.Curve.Count);
+        Assert.Equal(100, body.BandwidthBenchmark.Curve[0].TotalOps);
+        Assert.Equal(50_000, body.BandwidthBenchmark.Curve[^1].TotalOps);
+        Assert.True(body.BandwidthBenchmark.AverageCompactReductionPercent >= 90.0);
+        Assert.NotNull(body.ChaosNetworkProof);
+        Assert.True(body.ChaosNetworkProof!.AllReplicasConverged);
+        Assert.Equal(3, body.ChaosNetworkProof.Replicas.Count);
+    }
+
+    [Fact]
+    public async Task DeltaBenchmarkEndpoint_CustomChurnAndCustomOps_PreservesCrossRuntimeDigest()
+    {
+        var source = new CrdtReplica("SGN", "Saigon-Edge", 1_770_000_000_000L);
+        source.LocalInsertText(0, "CRDT", 1_770_000_000_100L);
+        source.LocalUpsertSpatial("BLK-1", 120.5, 80, 160, 64, "Relay", "#3730A3", 1_770_000_000_200L);
+
+        var req = new DeltaBenchmarkRequest(
+            ChurnRate: 0.20,
+            ReplicaCount: 5,
+            MerkleBucketCount: 16,
+            OperationCounts: [200, 5000, 50000],
+            IncludeChaosProof: true,
+            ChaosSeed: 551122,
+            DuplicationFactor: 3,
+            DropRate: 0.35,
+            ReorderIntensity: 1.0,
+            Operations: source.OpLog.ToList());
+
+        var response = await _client.PostAsJsonAsync("/api/v1/crdt/delta-benchmark", req, JsonOptions);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<DeltaBenchmarkResponse>(JsonOptions);
+        Assert.NotNull(body);
+        Assert.Equal(3, body!.BandwidthBenchmark.Curve.Count);
+        Assert.Equal(5, body.BandwidthBenchmark.ReplicaCount);
+        Assert.True(body.BandwidthBenchmark.AverageCompactReductionPercent >= 85.0);
+        Assert.Equal(
+            "e610c2089e0574ca081209d29a18ba0d9c1bacfc14e1485a006c6b6880e47d5a",
+            body.ChaosNetworkProof!.CanonicalStateHash);
+        Assert.True(body.ChaosNetworkProof.AllReplicasConverged);
+    }
+
+    [Fact]
+    public async Task DeltaBenchmarkEndpoint_RejectsInvalidChurnRateWithBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/delta-benchmark",
+            new DeltaBenchmarkRequest(ChurnRate: 0.0),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeltaBenchmarkEndpoint_RejectsNegativeOpCountWithBadRequest()
+    {
+        var response = await _client.PostAsJsonAsync(
+            "/api/v1/crdt/delta-benchmark",
+            new DeltaBenchmarkRequest(ChurnRate: 0.05, OperationCounts: [100, -50]),
+            JsonOptions);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 }

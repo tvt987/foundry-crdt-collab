@@ -6,6 +6,7 @@ import {
   RgaNode,
   hlcKey
 } from '../engines/crdtEngine';
+import { WorkbenchCopy } from '../i18n/translations';
 
 interface RgaSpatialInspectorProps {
   snapshot: ClusterConvergenceSnapshot;
@@ -13,6 +14,7 @@ interface RgaSpatialInspectorProps {
   onSelectReplica: (replicaId: string) => void;
   rgaNodes: RgaNode[];
   lastGcSummary: ClusterGcSummary | null;
+  copy: WorkbenchCopy;
   onTombstoneNode: (replicaId: string, nodeKey: string) => void;
   onTriggerGc: () => void;
   onDeleteSpatial: (replicaId: string, elementId: string) => void;
@@ -24,6 +26,7 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
   onSelectReplica,
   rgaNodes,
   lastGcSummary,
+  copy,
   onTombstoneNode,
   onTriggerGc,
   onDeleteSpatial
@@ -39,12 +42,11 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
 
   return (
     <div>
-      {/* Control & GC Header */}
       <div className="spec-sheet">
         <div className="sheet-header">
           <div className="action-bar">
             <span className="sheet-title" style={{ marginRight: 8 }}>
-              REPLICA INSPECTOR:
+              {copy.inspectorLabel}
             </span>
             {DEFAULT_REPLICA_IDS.map((id) => (
               <button
@@ -60,7 +62,7 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
 
           <div className="action-bar">
             <button type="button" className="btn btn-indigo" onClick={onTriggerGc}>
-              TRIGGER CAUSAL TOMBSTONE GC
+              {copy.btnTriggerGc}
             </button>
           </div>
         </div>
@@ -69,20 +71,19 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
           {lastGcSummary && (
             <div className={`proof-banner ${lastGcSummary.hashPreserved ? '' : 'warn'}`}>
               <div>
-                <strong>TOMBSTONE GC EXECUTED</strong> // HORIZON: {lastGcSummary.stabilityHorizon} // PRUNED:{' '}
+                <strong>{copy.gcExecutedBanner}</strong> // HORIZON: {lastGcSummary.stabilityHorizon} // PRUNED:{' '}
                 {lastGcSummary.reportsByReplica[selectedReplicaId]?.tombstonesPruned ?? 0} NODES (
-                {lastGcSummary.reportsByReplica[selectedReplicaId]?.bytesReclaimed ?? 0} BYTES RECLAIMED) //
-                BRIDGES RETAINED: {lastGcSummary.reportsByReplica[selectedReplicaId]?.structuralBridgesRetained ?? 0}
+                {lastGcSummary.reportsByReplica[selectedReplicaId]?.bytesReclaimed ?? 0} BYTES) // BRIDGES:{' '}
+                {lastGcSummary.reportsByReplica[selectedReplicaId]?.structuralBridgesRetained ?? 0}
               </div>
               <div>
                 <strong>
-                  SHA-256 INVARIANT: {lastGcSummary.hashPreserved ? 'PRESERVED 100%' : 'MISMATCH'}
+                  {copy.gcShaInvariant} {lastGcSummary.hashPreserved ? copy.gcPreserved : copy.gcMismatch}
                 </strong>
               </div>
             </div>
           )}
 
-          {/* Interactive RGA Character-Cell Strip */}
           <div
             style={{
               display: 'flex',
@@ -94,7 +95,7 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
             }}
           >
             <div style={{ fontFamily: 'var(--font-mono)', fontSize: 11.5, color: 'var(--ink-secondary)' }}>
-              <strong>RGA CHARACTER-CELL CAUSAL TREE</strong> — CLICK ANY LIVE CELL TO EMIT REAL RgaDelete TOMBSTONE
+              <strong>{copy.rgaTreeHeading}</strong> — {copy.rgaTreeHint}
             </div>
             <div className="action-bar">
               {(['ALL', 'LIVE', 'TOMBSTONE'] as const).map((mode) => (
@@ -138,11 +139,12 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
         </div>
       </div>
 
-      {/* Causal Ordering Table & LWW Spatial Object Table */}
       <div className="grid-2">
         <div className="spec-sheet">
           <div className="sheet-header">
-            <h2 className="sheet-title">RGA CAUSAL ORDERING TABLE ({filteredNodes.length} CELLS)</h2>
+            <h2 className="sheet-title">
+              {copy.rgaTableHeading} ({filteredNodes.length})
+            </h2>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-muted)' }}>
               MEM: {rep.rgaEstimatedBytes} BYTES
             </span>
@@ -183,7 +185,9 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
 
         <div className="spec-sheet">
           <div className="sheet-header">
-            <h2 className="sheet-title">LWW-ELEMENT-SET SPATIAL REGISTERS ({rep.spatialElements.length} LIVE)</h2>
+            <h2 className="sheet-title">
+              {copy.spatialTableHeading} ({rep.spatialElements.length} LIVE)
+            </h2>
             <span style={{ fontFamily: 'var(--font-mono)', fontSize: 11, color: 'var(--ink-muted)' }}>
               TOMBSTONED: {rep.spatialTombstones}
             </span>
@@ -226,7 +230,7 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
                           className="btn btn-sm btn-vermilion"
                           onClick={() => onDeleteSpatial(selectedReplicaId, el.id)}
                         >
-                          REMOVE
+                          {copy.btnRemove}
                         </button>
                       </td>
                     </tr>

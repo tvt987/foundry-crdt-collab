@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
 import { SecVerificationResult } from '../engines/crdtEngine';
+import { WorkbenchCopy } from '../i18n/translations';
 
 interface SecProofWorkbenchProps {
   proof: SecVerificationResult;
   onRerunProof: () => void;
   jsonExport: string;
   binaryExport: { byteLength: number; base64: string; hexPreview: string };
+  copy: WorkbenchCopy;
 }
 
 export const SecProofWorkbench: React.FC<SecProofWorkbenchProps> = ({
   proof,
   onRerunProof,
   jsonExport,
-  binaryExport
+  binaryExport,
+  copy
 }) => {
   const [exportFormat, setExportFormat] = useState<'JSON' | 'BINARY'>('JSON');
   const [copiedLabel, setCopiedLabel] = useState<string | null>(null);
@@ -21,10 +24,10 @@ export const SecProofWorkbench: React.FC<SecProofWorkbenchProps> = ({
     const content = exportFormat === 'JSON' ? jsonExport : binaryExport.base64;
     try {
       await navigator.clipboard.writeText(content);
-      setCopiedLabel('COPIED TO CLIPBOARD');
+      setCopiedLabel(copy.copiedToast);
       setTimeout(() => setCopiedLabel(null), 2000);
     } catch {
-      setCopiedLabel('CLIPBOARD UNAVAILABLE');
+      setCopiedLabel(copy.clipboardUnavailable);
       setTimeout(() => setCopiedLabel(null), 2000);
     }
   };
@@ -49,15 +52,12 @@ export const SecProofWorkbench: React.FC<SecProofWorkbenchProps> = ({
 
   return (
     <div>
-      {/* 6-Permutation Strong Eventual Consistency Proof Engine */}
       <div className="spec-sheet">
         <div className="sheet-header">
-          <h2 className="sheet-title">
-            STRONG EVENTUAL CONSISTENCY (SEC) // 6-PERMUTATION COMMUTATIVITY & IDEMPOTENCE VERIFIER
-          </h2>
+          <h2 className="sheet-title">{copy.secTitle}</h2>
           <div className="action-bar">
             <button type="button" className="btn btn-forest" onClick={onRerunProof}>
-              RUN 6-PERMUTATION PROOF NOW
+              {copy.btnRerunProof}
             </button>
           </div>
         </div>
@@ -66,10 +66,9 @@ export const SecProofWorkbench: React.FC<SecProofWorkbenchProps> = ({
           <div className={`proof-banner ${allPassed ? '' : 'warn'}`}>
             <div>
               <strong>
-                MATHEMATICAL CONVERGENCE STATUS: {allPassed ? 'PROVEN 8 / 8 PASS' : 'DIVERGENCE DETECTED'}
+                {copy.secStatusLabel} {allPassed ? copy.secPass : copy.secFail}
               </strong>{' '}
-              // VERIFIED {proof.totalOperationsVerified} UNIQUE CRDT OPS ACROSS ALL 3! = 6 REPLICA ORDERS +
-              REVERSE STREAM + DOUBLE REPLAY (A ⊔ A = A)
+              // {proof.totalOperationsVerified} {copy.secVerifiedDetail}
             </div>
             <div>
               <strong>CANONICAL DIGEST: {proof.canonicalStateHash.slice(0, 16)}...</strong>
@@ -113,10 +112,9 @@ export const SecProofWorkbench: React.FC<SecProofWorkbenchProps> = ({
         </div>
       </div>
 
-      {/* Binary / JSON Delta-CRDT Sync Snapshot Exporter */}
       <div className="spec-sheet">
         <div className="sheet-header">
-          <h2 className="sheet-title">DELTA-CRDT SYNC SNAPSHOT EXPORTER</h2>
+          <h2 className="sheet-title">{copy.secExportTitle}</h2>
           <div className="action-bar">
             <button
               type="button"
@@ -133,10 +131,10 @@ export const SecProofWorkbench: React.FC<SecProofWorkbenchProps> = ({
               BINARY FRAME ({binaryExport.byteLength} BYTES)
             </button>
             <button type="button" className="btn btn-sm btn-indigo" onClick={handleCopy}>
-              {copiedLabel ?? 'COPY PAYLOAD'}
+              {copiedLabel ?? copy.btnCopyPayload}
             </button>
             <button type="button" className="btn btn-sm btn-forest" onClick={handleDownload}>
-              DOWNLOAD SNAPSHOT
+              {copy.btnDownloadSnapshot}
             </button>
           </div>
         </div>

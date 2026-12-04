@@ -6,6 +6,7 @@ import {
   GossipSyncArc,
   REPLICA_LABELS
 } from '../engines/crdtEngine';
+import { WorkbenchCopy } from '../i18n/translations';
 
 export type CameraPreset = 'CAUSAL_DAG' | 'REPLICA_TOP' | 'MERGE_BRIDGE';
 
@@ -13,6 +14,7 @@ interface CausalDag3DProps {
   snapshot: ClusterConvergenceSnapshot;
   operations: CrdtOperation[];
   healPulseId: number;
+  copy: WorkbenchCopy;
 }
 
 const LANE_Z: Record<string, number> = {
@@ -23,28 +25,25 @@ const LANE_Z: Record<string, number> = {
 
 const CAMERA_PRESETS: Record<
   CameraPreset,
-  { pos: [number, number, number]; target: [number, number, number]; label: string }
+  { pos: [number, number, number]; target: [number, number, number] }
 > = {
   CAUSAL_DAG: {
-    pos: [0.4, 7.8, 12.6],
-    target: [0.4, 1.1, 0],
-    label: 'CAUSAL DAG'
+    pos: [0.6, 8.6, 15.0],
+    target: [0.6, 1.3, 0]
   },
   REPLICA_TOP: {
-    pos: [0.4, 15.6, 0.6],
-    target: [0.4, 0.4, 0],
-    label: 'REPLICA TOP'
+    pos: [0.6, 17.4, 0.7],
+    target: [0.6, 0.4, 0]
   },
   MERGE_BRIDGE: {
-    pos: [11.8, 4.2, 7.6],
-    target: [3.2, 1.3, 0],
-    label: 'MERGE BRIDGE'
+    pos: [12.4, 4.9, 8.8],
+    target: [3.4, 1.4, 0]
   }
 };
 
 function getNodeColorHex(op: CrdtOperation): number {
-  if (op.kind === 'RgaDelete' || op.kind === 'SpatialRemove') return 0xdc2626; // Vermilion
-  if (op.kind.startsWith('Spatial')) return 0x3730a3; // Blueprint Indigo
+  if (op.kind === 'RgaDelete' || op.kind === 'SpatialRemove') return 0xdc2626;
+  if (op.kind.startsWith('Spatial')) return 0x3730a3;
   if (op.replicaId === 'SGN') return 0x1e40af;
   if (op.replicaId === 'TYO') return 0x0f766e;
   return 0xb45309;
@@ -53,7 +52,8 @@ function getNodeColorHex(op: CrdtOperation): number {
 export const CausalDag3D: React.FC<CausalDag3DProps> = ({
   snapshot,
   operations,
-  healPulseId
+  healPulseId,
+  copy
 }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const [preset, setPreset] = useState<CameraPreset>('CAUSAL_DAG');
@@ -64,8 +64,8 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
   const snapshotRef = useRef<ClusterConvergenceSnapshot>(snapshot);
   const opsRef = useRef<CrdtOperation[]>(operations);
   const healBurstUntilRef = useRef<number>(0);
+  const aspectRef = useRef<number>(2.4);
 
-  // Orbit delta controlled by pointer drag
   const orbitRef = useRef({
     dragging: false,
     lastX: 0,
@@ -74,7 +74,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     pitchOffset: 0
   });
 
-  // Dynamic group rebuild callback
   const rebuildGraphRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -106,14 +105,19 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
 
     let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: 'high-performance'
+      });
     } catch {
       setWebglUnavailable(true);
       return;
     }
 
     const width = container.clientWidth || 900;
-    const height = container.clientHeight || 410;
+    const height = container.clientHeight || 400;
+    aspectRef.current = width / Math.max(1, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.setClearColor(0xf0ece3, 1);
@@ -121,15 +125,20 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     container.replaceChildren(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.Fog(0xf0ece3, 22, 44);
+    scene.fog = new THREE.Fog(0xf0ece3, 28, 56);
 
-    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 100);
-    camera.position.set(...CAMERA_PRESETS.CAUSAL_DAG.pos);
-    const currentLookAt = new THREE.Vector3(...CAMERA_PRESETS.CAUSAL_DAG.target);
+    const camera = new THREE.PerspectiveCamera(42, width / height, 0.1, 120);
+    const initialDistScale = aspectRef.current < 1.15 ? 1.48 : 1.0;
+    const initTarget = new THREE.Vector3(...CAMERA_PRESETS.CAUSAL_DAG.target);
+    const initOffset = new THREE.Vector3(...CAMERA_PRESETS.CAUSAL_DAG.pos)
+      .sub(initTarget)
+      .multiplyScalar(initialDistScale);
+    camera.position.copy(initTarget).add(initOffset);
+    const currentLookAt = initTarget.clone();
     camera.lookAt(currentLookAt);
 
     // Architectural studio lighting
-    const hemi = new THREE.HemisphereLight(0xffffff, 0xd6d3cd, 1.15);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0xd6d3cd, 1.18);
     scene.add(hemi);
 
     const dirLight = new THREE.DirectionalLight(0xfffdf8, 1.15);
@@ -171,7 +180,7 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       scene.add(trimFront);
     }
 
-    // 3 SHA-256 Digest Monoliths (lock to identical emerald when converged)
+    // 3 SHA-256 Digest Monoliths
     const monolithGroup = new THREE.Group();
     scene.add(monolithGroup);
 
@@ -206,7 +215,7 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       monolithMeshes[rId] = { body, ring, mat, ringMat };
     }
 
-    // Two Partition Barrier Planes between SGN|TYO and TYO|SFO
+    // Two Partition Barrier Planes
     const barriersGroup = new THREE.Group();
     scene.add(barriersGroup);
     const barrierPlanes: THREE.Mesh[] = [];
@@ -231,7 +240,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       barrierPlanes.push(plane);
     }
 
-    // Dynamic DAG nodes, causality edges, and emerald gossip sync arcs
     const dagGroup = new THREE.Group();
     scene.add(dagGroup);
 
@@ -262,10 +270,11 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
 
       const snap = snapshotRef.current;
       const allOps = opsRef.current;
-      const visibleOps = allOps.slice(-56); // Keep scene sharp and legible
+      const visibleOps = allOps.slice(-56);
 
       const minLamport = visibleOps.length > 0 ? visibleOps[0].lamport : 1;
-      const maxLamport = visibleOps.length > 0 ? Math.max(visibleOps[visibleOps.length - 1].lamport, minLamport + 1) : 2;
+      const maxLamport =
+        visibleOps.length > 0 ? Math.max(visibleOps[visibleOps.length - 1].lamport, minLamport + 1) : 2;
       const posByOpId = new Map<string, THREE.Vector3>();
 
       visibleOps.forEach((op, idx) => {
@@ -303,7 +312,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         dagGroup.add(mesh);
         clickableMeshes.push(mesh);
 
-        // Vertical drop stem onto drafting rail
         const stemGeo = new THREE.BufferGeometry().setFromPoints([
           new THREE.Vector3(pos.x, 0.06, pos.z),
           new THREE.Vector3(pos.x, pos.y - 0.2, pos.z)
@@ -315,7 +323,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         dagGroup.add(stem);
       });
 
-      // Indigo Parent-Causality Edges
       const edgeMat = new THREE.LineBasicMaterial({
         color: 0x3730a3,
         transparent: true,
@@ -337,7 +344,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         }
       }
 
-      // Emerald Gossip Sync Arcs between the 3 Monoliths when mesh is healed
       if (!snap.partitioned) {
         const bridgePairs: Array<[string, string, number]> = [
           ['SGN', 'TYO', 4.0],
@@ -358,7 +364,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
           const lineGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(28));
           gossipGroup.add(new THREE.Line(lineGeo, arcMat.clone()));
 
-          // Bidirectional pulse beads
           for (let b = 0; b < 2; b++) {
             const bead = new THREE.Mesh(
               new THREE.SphereGeometry(0.13, 12, 12),
@@ -379,7 +384,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     rebuildGraphRef.current = rebuildGraph;
     rebuildGraph();
 
-    // Pointer interaction: orbit + raycast click
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     let pointerDownX = 0;
@@ -423,11 +427,11 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
 
-    // Resize observer
     const resizeObserver = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        const w = Math.max(300, entry.contentRect.width);
+        const w = Math.max(280, entry.contentRect.width);
         const h = Math.max(260, entry.contentRect.height);
+        aspectRef.current = w / h;
         camera.aspect = w / h;
         camera.updateProjectionMatrix();
         renderer.setSize(w, h);
@@ -435,7 +439,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
     });
     resizeObserver.observe(container);
 
-    // Animation loop
     let animId = 0;
     const targetCamPos = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
@@ -451,10 +454,10 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       const tSec = timeMs * 0.001;
       const snap = snapshotRef.current;
 
-      // Smooth camera transition + orbit offset
       const activePreset = CAMERA_PRESETS[presetRef.current];
       targetLook.set(...activePreset.target);
-      const baseOffset = new THREE.Vector3(...activePreset.pos).sub(targetLook);
+      const distBoost = aspectRef.current < 1.15 ? 1.48 : 1.0;
+      const baseOffset = new THREE.Vector3(...activePreset.pos).sub(targetLook).multiplyScalar(distBoost);
       const spherical = new THREE.Spherical().setFromVector3(baseOffset);
       spherical.theta += orbitRef.current.yawOffset;
       spherical.phi = Math.max(0.12, Math.min(Math.PI / 2 - 0.06, spherical.phi + orbitRef.current.pitchOffset));
@@ -464,7 +467,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
       currentLookAt.lerp(targetLook, 0.08);
       camera.lookAt(currentLookAt);
 
-      // Animate Partition Barrier drop / lift
       const desiredBarrierY = snap.partitioned ? 1.48 : 6.4;
       barrierPlanes.forEach((plane, idx) => {
         plane.position.y += (desiredBarrierY - plane.position.y) * 0.1;
@@ -473,7 +475,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         plane.visible = plane.position.y < 5.8;
       });
 
-      // Monolith convergence color lock
       const isHealBurst = timeMs < healBurstUntilRef.current;
       (['SGN', 'TYO', 'SFO'] as const).forEach((rId, idx) => {
         const m = monolithMeshes[rId];
@@ -485,7 +486,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         m.ring.scale.set(ringScale, ringScale, 1);
       });
 
-      // Animate gossip sync pulse beads
       const speedMult = isHealBurst ? 2.4 : 1.0;
       for (const pkt of gossipPackets) {
         let u = (pkt.phase + tSec * pkt.speed * speedMult) % 1;
@@ -493,7 +493,6 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
         pkt.curve.getPoint(u, pkt.mesh.position);
       }
 
-      // Subtle rotation on DAG nodes
       for (let i = 0; i < clickableMeshes.length; i++) {
         clickableMeshes[i].rotation.y = tSec * 0.55 + i * 0.2;
       }
@@ -519,125 +518,133 @@ export const CausalDag3D: React.FC<CausalDag3DProps> = ({
   }, []);
 
   const recentArcs: GossipSyncArc[] = snapshot.syncArcs.slice(-6);
+  const presetLabels: Record<CameraPreset, string> = {
+    CAUSAL_DAG: copy.camCausalDag,
+    REPLICA_TOP: copy.camReplicaTop,
+    MERGE_BRIDGE: copy.camMergeBridge
+  };
 
   return (
-    <div className="scene-wrapper">
-      {webglUnavailable ? (
-        <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, marginBottom: 10, color: 'var(--indigo)' }}>
-            WEBGL FALLBACK // 2D CAUSAL REPLICA MESH PROJECTION
+    <div>
+      <div className="scene-wrapper">
+        {webglUnavailable ? (
+          <div style={{ padding: 20, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, marginBottom: 10, color: 'var(--indigo)' }}>
+              WEBGL FALLBACK // 2D CAUSAL REPLICA MESH PROJECTION
+            </div>
+            <svg viewBox="0 0 860 280" style={{ width: '100%', height: 280, background: '#ffffff', border: '1px solid #d4cfc7' }}>
+              {(['SGN', 'TYO', 'SFO'] as const).map((rId, idx) => {
+                const y = 56 + idx * 84;
+                return (
+                  <g key={rId}>
+                    <line x1="60" y1={y} x2="740" y2={y} stroke="#d4cfc7" strokeWidth="2" />
+                    <text x="14" y={y + 4} fontSize="11" fontFamily="JetBrains Mono" fill="#1c1917" fontWeight="700">
+                      {rId}
+                    </text>
+                    <rect
+                      x="748"
+                      y={y - 18}
+                      width="90"
+                      height="36"
+                      fill={snapshot.converged ? '#ecfdf5' : '#fef2f2'}
+                      stroke={snapshot.converged ? '#059669' : '#dc2626'}
+                      strokeWidth="1.5"
+                    />
+                    <text x="760" y={y + 4} fontSize="10" fontFamily="JetBrains Mono" fill="#1c1917">
+                      {snapshot.replicas[rId]?.stateHash.slice(0, 8)}
+                    </text>
+                  </g>
+                );
+              })}
+              {snapshot.partitioned && (
+                <>
+                  <line x1="60" y1="98" x2="740" y2="98" stroke="#dc2626" strokeWidth="2" strokeDasharray="6 4" />
+                  <line x1="60" y1="182" x2="740" y2="182" stroke="#dc2626" strokeWidth="2" strokeDasharray="6 4" />
+                </>
+              )}
+            </svg>
           </div>
-          <svg viewBox="0 0 860 280" style={{ width: '100%', height: 280, background: '#ffffff', border: '1px solid #d4cfc7' }}>
-            {(['SGN', 'TYO', 'SFO'] as const).map((rId, idx) => {
-              const y = 56 + idx * 84;
-              return (
-                <g key={rId}>
-                  <line x1="60" y1={y} x2="740" y2={y} stroke="#d4cfc7" strokeWidth="2" />
-                  <text x="14" y={y + 4} fontSize="11" fontFamily="JetBrains Mono" fill="#1c1917" fontWeight="700">
-                    {rId}
-                  </text>
-                  <rect
-                    x="748"
-                    y={y - 18}
-                    width="90"
-                    height="36"
-                    fill={snapshot.converged ? '#ecfdf5' : '#fef2f2'}
-                    stroke={snapshot.converged ? '#059669' : '#dc2626'}
-                    strokeWidth="1.5"
-                  />
-                  <text x="760" y={y + 4} fontSize="10" fontFamily="JetBrains Mono" fill="#1c1917">
-                    {snapshot.replicas[rId]?.stateHash.slice(0, 8)}
-                  </text>
-                </g>
-              );
-            })}
-            {snapshot.partitioned && (
-              <>
-                <line x1="60" y1="98" x2="740" y2="98" stroke="#dc2626" strokeWidth="2" strokeDasharray="6 4" />
-                <line x1="60" y1="182" x2="740" y2="182" stroke="#dc2626" strokeWidth="2" strokeDasharray="6 4" />
-              </>
-            )}
-          </svg>
-        </div>
-      ) : (
-        <div ref={hostRef} className="scene-canvas-host" aria-label="3D Causal Vector-Clock DAG and 3-Replica Sync Mesh" />
-      )}
+        ) : (
+          <div ref={hostRef} className="scene-canvas-host" aria-label="3D Causal Vector-Clock DAG and 3-Replica Sync Mesh" />
+        )}
 
-      <div className="scene-hud-top-left">
-        {(['CAUSAL_DAG', 'REPLICA_TOP', 'MERGE_BRIDGE'] as CameraPreset[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            className={`btn btn-sm ${preset === key ? 'btn-active' : ''}`}
-            onClick={() => setPreset(key)}
-          >
-            CAM // {CAMERA_PRESETS[key].label}
-          </button>
-        ))}
+        <div className="scene-hud-top-left">
+          {(['CAUSAL_DAG', 'REPLICA_TOP', 'MERGE_BRIDGE'] as CameraPreset[]).map((key) => (
+            <button
+              key={key}
+              type="button"
+              className={`btn btn-sm ${preset === key ? 'btn-active' : ''}`}
+              onClick={() => setPreset(key)}
+            >
+              {presetLabels[key]}
+            </button>
+          ))}
+        </div>
+
+        <div className="scene-hud-inspector">
+          <div style={{ fontWeight: 700, color: 'var(--indigo)', marginBottom: 6, letterSpacing: '0.06em' }}>
+            {selectedOp ? `OP INSPECTOR // ${selectedOp.opId}` : copy.hudMeshTelemetry}
+          </div>
+          {selectedOp ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--ink-secondary)' }}>
+              <div>
+                REPLICA: <strong style={{ color: 'var(--ink-primary)' }}>{selectedOp.replicaId}</strong> (
+                {REPLICA_LABELS[selectedOp.replicaId] ?? selectedOp.replicaId})
+              </div>
+              <div>
+                KIND: <strong style={{ color: 'var(--ink-primary)' }}>{selectedOp.kind}</strong>
+              </div>
+              <div>
+                HLC: {selectedOp.hlc.physicalMs}:{selectedOp.hlc.logical}:{selectedOp.hlc.replicaId}
+              </div>
+              <div>
+                PARENTS: {selectedOp.parentOpIds.length > 0 ? selectedOp.parentOpIds.slice(0, 2).join(', ') : 'ROOT'}
+              </div>
+              {selectedOp.charValue !== undefined && <div>CHAR: &quot;{selectedOp.charValue}&quot;</div>}
+              {selectedOp.elementId && <div>ELEMENT: {selectedOp.elementId}</div>}
+              <button
+                type="button"
+                className="btn btn-sm"
+                style={{ marginTop: 4 }}
+                onClick={() => setSelectedOp(null)}
+              >
+                {copy.hudClearSelection}
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--ink-secondary)' }}>
+              <div>{copy.hudLanes}</div>
+              <div>{copy.hudClickHint}</div>
+              <div>{copy.hudOrbitHint}</div>
+              <div>
+                {copy.hudSyncArcs}{' '}
+                <strong style={{ color: 'var(--forest)' }}>
+                  {recentArcs.reduce((acc, a) => acc + a.opsTransferred, 0)} {copy.hudOpsGossiped}
+                </strong>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div className="scene-hud-bottom-left">
+      {/* Dedicated Non-Occluding Legend Strip */}
+      <div className="scene-legend-bar">
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#3730A3' }} />
-          CAUSAL EDGES & SPATIAL
+          {copy.legendCausal}
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#DC2626' }} />
-          TOMBSTONE / SEVER
+          {copy.legendTombstone}
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#D97706' }} />
-          PARTITION BARRIER
+          {copy.legendBarrier}
         </span>
         <span className="legend-item">
           <span className="legend-swatch" style={{ background: '#059669' }} />
-          GOSSIP SYNC & SHA-256 LOCK
+          {copy.legendGossip}
         </span>
-      </div>
-
-      <div className="scene-hud-inspector">
-        <div style={{ fontWeight: 700, color: 'var(--indigo)', marginBottom: 6, letterSpacing: '0.06em' }}>
-          {selectedOp ? `OP INSPECTOR // ${selectedOp.opId}` : '3D MESH TELEMETRY'}
-        </div>
-        {selectedOp ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--ink-secondary)' }}>
-            <div>
-              REPLICA: <strong style={{ color: 'var(--ink-primary)' }}>{selectedOp.replicaId}</strong> (
-              {REPLICA_LABELS[selectedOp.replicaId] ?? selectedOp.replicaId})
-            </div>
-            <div>
-              KIND: <strong style={{ color: 'var(--ink-primary)' }}>{selectedOp.kind}</strong>
-            </div>
-            <div>
-              HLC: {selectedOp.hlc.physicalMs}:{selectedOp.hlc.logical}:{selectedOp.hlc.replicaId}
-            </div>
-            <div>
-              PARENTS: {selectedOp.parentOpIds.length > 0 ? selectedOp.parentOpIds.slice(0, 2).join(', ') : 'ROOT'}
-            </div>
-            {selectedOp.charValue !== undefined && <div>CHAR: &quot;{selectedOp.charValue}&quot;</div>}
-            {selectedOp.elementId && <div>ELEMENT: {selectedOp.elementId}</div>}
-            <button
-              type="button"
-              className="btn btn-sm"
-              style={{ marginTop: 4 }}
-              onClick={() => setSelectedOp(null)}
-            >
-              CLEAR SELECTION
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, color: 'var(--ink-secondary)' }}>
-            <div>LANES: SGN / TYO / SFO</div>
-            <div>CLICK ANY 3D NODE TO INSPECT HLC</div>
-            <div>DRAG VIEWPORT TO ORBIT CAMERA</div>
-            <div>
-              SYNC ARCS:{' '}
-              <strong style={{ color: 'var(--forest)' }}>
-                {recentArcs.reduce((acc, a) => acc + a.opsTransferred, 0)} OPS GOSSIPED
-              </strong>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

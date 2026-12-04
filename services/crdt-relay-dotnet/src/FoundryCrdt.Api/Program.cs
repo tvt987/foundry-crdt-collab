@@ -21,8 +21,8 @@ app.UseCors();
 app.MapGet("/health", () => Results.Ok(new HealthResponse(
     Service: "foundry-crdt-relay",
     Status: "healthy",
-    Version: "1.0.0",
-    Engine: "RGA+LWW-Element-Set+HLC/VC",
+    Version: "2.0.0",
+    Engine: "RGA+LWW-Element-Set+HLC/VC+DeltaAntiEntropy",
     TimestampUtc: DateTimeOffset.UtcNow)));
 
 app.MapPost("/api/v1/crdt/simulate-partition", (SimulatePartitionRequest? request) =>
@@ -131,6 +131,56 @@ app.MapPost("/api/v1/crdt/verify-sec", (VerifySecRequest? request) =>
 
     var result = SecProofVerifier.VerifyOperations(ops);
     return Results.Ok(result);
+});
+
+app.MapPost("/api/v1/crdt/delta-benchmark", (DeltaBenchmarkRequest? request) =>
+{
+    var req = request ?? new DeltaBenchmarkRequest();
+
+    if (double.IsNaN(req.ChurnRate) || req.ChurnRate <= 0 || req.ChurnRate > 1.0)
+    {
+        return Results.BadRequest(new { error = "ChurnRate must be in the interval (0, 1]." });
+    }
+
+    if (req.ReplicaCount is < 2 or > 64)
+    {
+        return Results.BadRequest(new { error = "ReplicaCount must be between 2 and 64." });
+    }
+
+    if (req.OperationCounts is { Count: > 0 } && req.OperationCounts.Any(c => c <= 0))
+    {
+        return Results.BadRequest(new { error = "All OperationCounts entries must be positive integers." });
+    }
+
+    var benchmark = DeltaAntiEntropyEngine.RunBandwidthBenchmark(
+        churnRate: req.ChurnRate,
+        replicaCount: req.ReplicaCount,
+        merkleBuckets: req.MerkleBucketCount,
+        operationCounts: req.OperationCounts);
+
+    ChaosNetworkProofResult? chaosProof = null;
+    if (req.IncludeChaosProof)
+    {
+        var ops = req.Operations;
+        if (ops is null || ops.Count == 0)
+        {
+            var cluster = new SplitBrainCluster();
+            cluster.RunDivergentPartitionScenario();
+            ops = cluster.CollectAllUniqueOperations();
+        }
+
+        chaosProof = DeltaAntiEntropyEngine.SimulateChaoticDelivery(
+            operations: ops,
+            seed: req.ChaosSeed,
+            duplicationFactor: req.DuplicationFactor,
+            dropRate: req.DropRate,
+            reorderIntensity: req.ReorderIntensity);
+    }
+
+    return Results.Ok(new DeltaBenchmarkResponse(
+        SchemaVersion: "foundry.crdt.delta-benchmark.v2",
+        BandwidthBenchmark: benchmark,
+        ChaosNetworkProof: chaosProof));
 });
 
 app.Run();

@@ -49,3 +49,20 @@ public sealed record GcTombstonesResponse(
 public sealed record VerifySecRequest(
     List<CrdtOperation>? Operations = null,
     bool UseDefaultPartitionScenario = false);
+
+public sealed record DeltaBenchmarkRequest(
+    double ChurnRate = 0.05,
+    int ReplicaCount = 3,
+    int MerkleBucketCount = 16,
+    List<int>? OperationCounts = null,
+    bool IncludeChaosProof = true,
+    int ChaosSeed = 202604,
+    int DuplicationFactor = 3,
+    double DropRate = 0.25,
+    double ReorderIntensity = 0.85,
+    List<CrdtOperation>? Operations = null);
+
+public sealed record DeltaBenchmarkResponse(
+    string SchemaVersion,
+    DeltaBandwidthBenchmarkResult BandwidthBenchmark,
+    ChaosNetworkProofResult? ChaosNetworkProof);

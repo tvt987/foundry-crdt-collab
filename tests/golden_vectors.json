@@ -1,0 +1,309 @@
+{
+  "schema": "foundry.crdt.golden-vectors.v1",
+  "description": "Shared cross-runtime CRDT golden parity vectors verified identically by Vitest (TypeScript) and xUnit (.NET 10).",
+  "canonicalV1Digest": {
+    "replicaId": "SGN",
+    "displayName": "Saigon-Edge",
+    "initialPhysicalMs": 1770000000000,
+    "insertText": "CRDT",
+    "insertPhysicalMs": 1770000000100,
+    "spatial": {
+      "elementId": "BLK-1",
+      "x": 120.5,
+      "y": 80,
+      "width": 160,
+      "height": 64,
+      "label": "Relay",
+      "fill": "#3730A3",
+      "physicalMs": 1770000000200
+    },
+    "expectedPayloadSubstrings": [
+      "FOUNDRY_CRDT_V1",
+      "TEXT_LEN:4",
+      "TEXT:CRDT",
+      "BLK-1|120.5|80|160|64|52656c6179|23333733304133|1770000000200:0:SGN"
+    ],
+    "expectedSha256": "e610c2089e0574ca081209d29a18ba0d9c1bacfc14e1485a006c6b6880e47d5a"
+  },
+  "rgaConcurrentPermutations": [
+    {
+      "id": "same-index-3-way-char",
+      "baselineText": "BASE",
+      "concurrentInserts": [
+        { "replicaId": "SGN", "index": 0, "text": "A", "physicalMs": 1770000001000 },
+        { "replicaId": "TYO", "index": 0, "text": "B", "physicalMs": 1770000001000 },
+        { "replicaId": "SFO", "index": 0, "text": "C", "physicalMs": 1770000001000 }
+      ],
+      "expectedVisibleText": "BACBASE",
+      "expectedPermutationCount": 8
+    },
+    {
+      "id": "multi-char-word-coherence",
+      "baselineText": "",
+      "concurrentInserts": [
+        { "replicaId": "SGN", "index": 0, "text": "SAIGON-", "physicalMs": 1770000001000 },
+        { "replicaId": "TYO", "index": 0, "text": "TOKYO-", "physicalMs": 1770000001000 },
+        { "replicaId": "SFO", "index": 0, "text": "SFHQ-", "physicalMs": 1770000001000 }
+      ],
+      "expectedVisibleText": "TOKYO-SAIGON-SFHQ-",
+      "expectedPermutationCount": 8
+    },
+    {
+      "id": "mid-index-concurrent-splice",
+      "baselineText": "CRDT-MESH",
+      "concurrentInserts": [
+        { "replicaId": "SGN", "index": 5, "text": "V11-", "physicalMs": 1770000002000 },
+        { "replicaId": "TYO", "index": 5, "text": "PRO-", "physicalMs": 1770000002000 },
+        { "replicaId": "SFO", "index": 0, "text": "HQ:", "physicalMs": 1770000002000 }
+      ],
+      "expectedVisibleText": "HQ:CRDT-PRO-V11-MESH",
+      "expectedPermutationCount": 8
+    },
+    {
+      "id": "out-of-order-delete-and-prefix",
+      "baselineText": "ALPHA-MESH",
+      "deletesBySgn": [0, 4],
+      "concurrentInserts": [
+        { "replicaId": "TYO", "index": 0, "text": "V11:", "physicalMs": 1770000003000 }
+      ],
+      "expectedVisibleText": "V11:LPHAMESH",
+      "expectedPermutationCount": 8
+    }
+  ],
+  "lwwRegisterTieBreaking": {
+    "hlcOrderingCases": [
+      {
+        "id": "physical-dominates",
+        "a": { "physicalMs": 1770000001000, "logical": 9, "replicaId": "TYO" },
+        "b": { "physicalMs": 1770000001001, "logical": 0, "replicaId": "SFO" },
+        "expectedSign": -1
+      },
+      {
+        "id": "logical-breaks-physical-tie",
+        "a": { "physicalMs": 1770000001000, "logical": 5, "replicaId": "SFO" },
+        "b": { "physicalMs": 1770000001000, "logical": 2, "replicaId": "TYO" },
+        "expectedSign": 1
+      },
+      {
+        "id": "ordinal-replica-breaks-full-tie-sfo-sgn",
+        "a": { "physicalMs": 1770000001000, "logical": 3, "replicaId": "SFO" },
+        "b": { "physicalMs": 1770000001000, "logical": 3, "replicaId": "SGN" },
+        "expectedSign": -1
+      },
+      {
+        "id": "ordinal-replica-breaks-full-tie-sgn-tyo",
+        "a": { "physicalMs": 1770000001000, "logical": 3, "replicaId": "SGN" },
+        "b": { "physicalMs": 1770000001000, "logical": 3, "replicaId": "TYO" },
+        "expectedSign": -1
+      },
+      {
+        "id": "identical-hlc-equality",
+        "a": { "physicalMs": 1770000001000, "logical": 3, "replicaId": "SGN" },
+        "b": { "physicalMs": 1770000001000, "logical": 3, "replicaId": "SGN" },
+        "expectedSign": 0
+      }
+    ],
+    "lamportTieBreakCases": [
+      {
+        "id": "higher-lamport-wins",
+        "a": { "lamport": 43, "replicaId": "SFO" },
+        "b": { "lamport": 42, "replicaId": "TYO" },
+        "expectedSign": 1
+      },
+      {
+        "id": "equal-lamport-tyo-beats-sgn",
+        "a": { "lamport": 42, "replicaId": "TYO" },
+        "b": { "lamport": 42, "replicaId": "SGN" },
+        "expectedSign": 1
+      },
+      {
+        "id": "equal-lamport-sgn-beats-sfo",
+        "a": { "lamport": 42, "replicaId": "SGN" },
+        "b": { "lamport": 42, "replicaId": "SFO" },
+        "expectedSign": 1
+      }
+    ],
+    "spatialFieldLevelMerge": {
+      "seed": { "id": "NODE-1", "x": 10, "y": 20, "width": 140, "height": 60, "label": "Core", "fill": "#3730A3", "physicalMs": 1770000000100 },
+      "sgnMove": { "x": 250, "y": 180, "physicalMs": 1770000005000 },
+      "tyoRename": { "label": "Distributed Core", "physicalMs": 1770000005001 },
+      "sfoStyle": { "fill": "#DC2626", "width": 220, "height": 88, "physicalMs": 1770000005002 },
+      "expected": { "x": 250, "y": 180, "width": 220, "height": 88, "label": "Distributed Core", "fill": "#DC2626" }
+    }
+  },
+  "vectorClockPartialOrdering": {
+    "pairs": [
+      {
+        "id": "strict-happens-before",
+        "a": { "SGN": 2, "TYO": 1, "SFO": 0 },
+        "b": { "SGN": 2, "TYO": 3, "SFO": 1 },
+        "aHappensBeforeB": true,
+        "bHappensBeforeA": false,
+        "concurrent": false,
+        "equal": false,
+        "join": { "SGN": 2, "TYO": 3, "SFO": 1 }
+      },
+      {
+        "id": "concurrent-split-brain",
+        "a": { "SGN": 4, "TYO": 1 },
+        "b": { "SGN": 2, "TYO": 3 },
+        "aHappensBeforeB": false,
+        "bHappensBeforeA": false,
+        "concurrent": true,
+        "equal": false,
+        "join": { "SGN": 4, "TYO": 3 }
+      },
+      {
+        "id": "equal-clocks",
+        "a": { "SGN": 7, "TYO": 5, "SFO": 9 },
+        "b": { "SGN": 7, "TYO": 5, "SFO": 9 },
+        "aHappensBeforeB": false,
+        "bHappensBeforeA": false,
+        "concurrent": false,
+        "equal": true,
+        "join": { "SGN": 7, "TYO": 5, "SFO": 9 }
+      },
+      {
+        "id": "reverse-happens-before",
+        "a": { "SGN": 6, "TYO": 4, "SFO": 2 },
+        "b": { "SGN": 5, "TYO": 4, "SFO": 1 },
+        "aHappensBeforeB": false,
+        "bHappensBeforeA": true,
+        "concurrent": false,
+        "equal": false,
+        "join": { "SGN": 6, "TYO": 4, "SFO": 2 }
+      }
+    ],
+    "stabilityVectors": [
+      {
+        "id": "three-replica-skewed-horizon",
+        "replicaIds": ["SGN", "TYO", "SFO"],
+        "clocks": [
+          { "SGN": 12, "TYO": 8, "SFO": 6 },
+          { "SGN": 10, "TYO": 9, "SFO": 7 },
+          { "SGN": 11, "TYO": 5, "SFO": 9 }
+        ],
+        "expectedStabilityVector": { "SGN": 10, "TYO": 5, "SFO": 6 },
+        "expectedScalarHorizon": 5
+      },
+      {
+        "id": "partitioned-zero-horizon",
+        "replicaIds": ["SGN", "TYO", "SFO"],
+        "clocks": [
+          { "SGN": 15, "TYO": 0, "SFO": 0 },
+          { "SGN": 4, "TYO": 9, "SFO": 0 },
+          { "SGN": 4, "TYO": 0, "SFO": 11 }
+        ],
+        "expectedStabilityVector": { "SGN": 4, "TYO": 0, "SFO": 0 },
+        "expectedScalarHorizon": 0
+      }
+    ]
+  },
+  "tombstoneGcInvariance": {
+    "linearPrune": {
+      "initialText": "LOCAL-FIRST-ENGINE",
+      "deleteAtIndex": 5,
+      "deleteCount": 6,
+      "expectedText": "LOCAL-ENGINE",
+      "expectedPruned": 6,
+      "expectedRemaining": 0,
+      "expectedBytesReclaimed": 768
+    },
+    "structuralBridgeRetention": {
+      "expectedText": "XS",
+      "expectedPruned": 0,
+      "expectedBridgesRetained": 1
+    }
+  },
+  "moveTreeInvariants": {
+    "abVsBaParity": {
+      "expectedPayload": "FOUNDRY_MOVETREE_V3\nNODES:NODE-A|NODE-B|416c706861;NODE-B|ROOT|42657461",
+      "expectedSha256": "d7201dbdc283eadfec662de89ed2965785a76d6c26c36c5795dd813c7cd470d7",
+      "expectedSkippedCycles": 1,
+      "expectedParentOfA": "NODE-B",
+      "expectedParentOfB": "ROOT"
+    },
+    "threeWayRingRace": {
+      "expectedSkippedCycles": 1,
+      "expectedAllAcyclic": true,
+      "expectedAllPermutationsConverged": true
+    }
+  },
+  "deltaCompressionRatios": {
+    "handshakeCases": [
+      { "replicaCount": 3, "merkleBuckets": 16, "expectedBytes": 392 },
+      { "replicaCount": 5, "merkleBuckets": 16, "expectedBytes": 440 },
+      { "replicaCount": 8, "merkleBuckets": 16, "expectedBytes": 512 },
+      { "replicaCount": 12, "merkleBuckets": 32, "expectedBytes": 864 }
+    ],
+    "benchmarkPoints": [
+      {
+        "churnRate": 0.05,
+        "replicaCount": 3,
+        "merkleBuckets": 16,
+        "totalOps": 100,
+        "expectedDeltaOps": 5,
+        "expectedFullBytes": 21656,
+        "expectedDeltaCompactBytes": 662,
+        "expectedDeltaJsonBytes": 1102,
+        "expectedCompactReductionPct": 96.94,
+        "expectedJsonReductionPct": 94.91
+      },
+      {
+        "churnRate": 0.05,
+        "replicaCount": 3,
+        "merkleBuckets": 16,
+        "totalOps": 1000,
+        "expectedDeltaOps": 50,
+        "expectedFullBytes": 214256,
+        "expectedDeltaCompactBytes": 3092,
+        "expectedDeltaJsonBytes": 7492,
+        "expectedCompactReductionPct": 98.56,
+        "expectedJsonReductionPct": 96.5
+      },
+      {
+        "churnRate": 0.05,
+        "replicaCount": 3,
+        "merkleBuckets": 16,
+        "totalOps": 10000,
+        "expectedDeltaOps": 500,
+        "expectedFullBytes": 2140256,
+        "expectedDeltaCompactBytes": 27392,
+        "expectedDeltaJsonBytes": 71392,
+        "expectedCompactReductionPct": 98.72,
+        "expectedJsonReductionPct": 96.66
+      },
+      {
+        "churnRate": 0.05,
+        "replicaCount": 3,
+        "merkleBuckets": 16,
+        "totalOps": 50000,
+        "expectedDeltaOps": 2500,
+        "expectedFullBytes": 10700256,
+        "expectedDeltaCompactBytes": 135392,
+        "expectedDeltaJsonBytes": 355392,
+        "expectedCompactReductionPct": 98.73,
+        "expectedJsonReductionPct": 96.68
+      },
+      {
+        "churnRate": 0.15,
+        "replicaCount": 5,
+        "merkleBuckets": 16,
+        "totalOps": 10000,
+        "expectedDeltaOps": 1500,
+        "expectedFullBytes": 2140256,
+        "expectedDeltaCompactBytes": 81440,
+        "expectedDeltaJsonBytes": 213440,
+        "expectedCompactReductionPct": 96.19,
+        "expectedJsonReductionPct": 90.03
+      }
+    ],
+    "chaosProofSeed": {
+      "seed": 202604,
+      "duplicationFactor": 3,
+      "dropRate": 0.25,
+      "reorderIntensity": 0.85,
+      "expectedAllConverged": true
+    }
+  }
+}

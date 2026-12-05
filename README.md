@@ -1,12 +1,12 @@
-# Foundry CRDT Collab (v3.0)
+# Foundry CRDT Collab (Wave 11 AAA)
 
 [![CI and Deploy](https://github.com/tvt987/foundry-crdt-collab/actions/workflows/ci-and-deploy.yml/badge.svg)](https://github.com/tvt987/foundry-crdt-collab/actions/workflows/ci-and-deploy.yml)
 [![Live Workbench](https://img.shields.io/badge/Live_Demo-GitHub_Pages-059669?style=flat-square)](https://tvt987.github.io/foundry-crdt-collab/)
 [![.NET 10](https://img.shields.io/badge/.NET-10.0-3730A3?style=flat-square)](services/crdt-relay-dotnet/FoundryCrdt.sln)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7_Deterministic_Twin-1C1917?style=flat-square)](web/foundry-workbench/src/engines/crdtEngine.ts)
-[![Tests](https://img.shields.io/badge/CI_Tests-112_Passing_(58_.NET_+_54_Vitest)-059669?style=flat-square)](#quickstart)
+[![Tests](https://img.shields.io/badge/CI_Tests-184_Passing_(78_.NET_+_106_Vitest)-059669?style=flat-square)](#quickstart)
 
-**Local-First Multiplayer CRDT (`RGA / LWW-Element-Set / Kleppmann Cycle-Free Move-Tree`) & Offline Split-Brain Convergence Engine** featuring deterministic `.NET 10` backend parity, an exact TypeScript browser twin with byte-identical FIPS 180-4 SHA-256 digests, `React.lazy` code-split Three.js 3D Causal Vector-Clock DAG, Strict OWASP CSP, Merkle-Clock Delta-State Anti-Entropy Bandwidth Benchmarking, Chaotic WAN Convergence Simulation, Bilingual `EN / VI` support, and SHA-256 sealed JSON Convergence Audit Certificates.
+**Local-First Multiplayer CRDT (`YATA/RGA / LWW-Element-Set / Kleppmann Cycle-Free Move-Tree`) & Offline Split-Brain Convergence Studio** featuring deterministic `.NET 10` backend parity verified against shared `tests/golden_vectors.json`, byte-identical FIPS 180-4 SHA-256 digests, persistent Three.js 3D **3-Lane Optical-Glass Chronology Loom** (`ClinicalDaylightPMREM` & `ObsidianLabPMREM`, `5` custom GLSL shaders, `26+` procedural PBR textures, cutaway Lamport/Vector-Clock Tombstone Chamber), Strict OWASP CSP (`0` external CDN), Merkle-Clock Delta-State Anti-Entropy Benchmarking, Chaotic WAN Convergence Simulation, Bilingual `EN / VI` support, and A4 Convergence Proof PDF export.
 
 **Live Interactive Workbench:** [https://tvt987.github.io/foundry-crdt-collab/](https://tvt987.github.io/foundry-crdt-collab/)
 

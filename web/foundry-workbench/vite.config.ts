@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 export default defineConfig({
-  base: '/foundry-crdt-collab/',
+  base: './',
   plugins: [react()],
   build: {
     outDir: 'dist',
@@ -11,15 +11,39 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (id.includes('node_modules/three')) {
+          const n = id.split('\\').join('/');
+          if (n.includes('node_modules/three')) {
             return 'three-vendor';
           }
-          if (id.includes('node_modules/react')) {
+          if (
+            n.includes('node_modules/react/') ||
+            n.includes('node_modules/react-dom/') ||
+            n.includes('node_modules/scheduler/')
+          ) {
             return 'react-vendor';
           }
+          if (
+            n.includes('/src/components/ChronologyLoomStage3D') ||
+            n.includes('/src/graphics/')
+          ) {
+            return 'stage-3d';
+          }
+          if (
+            n.includes('/src/components/WorkbenchDeepLabs') ||
+            n.includes('/src/components/RgaSpatialInspector') ||
+            n.includes('/src/components/SecProofWorkbench') ||
+            n.includes('/src/components/DeltaAntiEntropyWorkbench') ||
+            n.includes('/src/components/MoveTreeWorkbench') ||
+            n.includes('/src/components/OpLogMetricsChart') ||
+            n.includes('/src/engines/deltaAntiEntropyEngine') ||
+            n.includes('/src/engines/moveTreeEngine') ||
+            n.includes('/src/utils/convergenceReportPdf')
+          ) {
+            return 'workbench-deep';
+          }
           return undefined;
-        }
-      }
-    }
-  }
+        },
+      },
+    },
+  },
 });

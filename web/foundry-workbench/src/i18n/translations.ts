@@ -36,6 +36,7 @@ export interface WorkbenchCopy {
   btnCutawayChamber: string;
   btnModeObsidian: string;
   btnModeDaylight: string;
+  btnProjectDocs: string;
   btnExportBrief: string;
   railCommandTitle: string;
   railReplicaTitle: string;
@@ -194,6 +195,7 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     btnCutawayChamber: 'CUTAWAY VAULT',
     btnModeObsidian: 'OBSIDIAN NIGHT',
     btnModeDaylight: 'DAYLIGHT STUDIO',
+    btnProjectDocs: 'DOCS & TECH',
     btnExportBrief: 'A4 PROOF BRIEF',
     railCommandTitle: 'PARTITION & MERGE THEATER',
     railReplicaTitle: 'LIVE 3-REPLICA STATIONS',
@@ -345,6 +347,7 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     btnCutawayChamber: 'MẶT CẮT HẦM',
     btnModeObsidian: 'ĐÊM OBSIDIAN',
     btnModeDaylight: 'SÁNG NGÀY',
+    btnProjectDocs: 'TÀI LIỆU',
     btnExportBrief: 'BẢN IN A4',
     railCommandTitle: 'ĐIỀU KHIỂN PHÂN VÙNG & GỘP',
     railReplicaTitle: '3 TRẠM BẢN SAO TRỰC TIẾP',

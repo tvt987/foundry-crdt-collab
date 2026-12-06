@@ -29,6 +29,13 @@ export default defineConfig({
             return 'stage-3d';
           }
           if (
+            n.includes('/src/components/ProjectDocsDrawer') ||
+            n.includes('/src/docs/') ||
+            n.includes('/docs/')
+          ) {
+            return 'project-docs';
+          }
+          if (
             n.includes('/src/components/WorkbenchDeepLabs') ||
             n.includes('/src/components/RgaSpatialInspector') ||
             n.includes('/src/components/SecProofWorkbench') ||

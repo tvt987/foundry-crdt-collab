@@ -24,6 +24,12 @@ const LazyWorkbenchDeepLabs = lazy(() =>
   })),
 );
 
+const LazyProjectDocsDrawer = lazy(() =>
+  import('./components/ProjectDocsDrawer').then((m) => ({
+    default: m.ProjectDocsDrawer,
+  })),
+);
+
 const DEEP_LAB_ORDER: readonly DeepLabModule[] = [
   'ARENA',
   'INSPECTOR',
@@ -72,8 +78,13 @@ export const App: React.FC = () => {
   const [isScenePaused, setIsScenePaused] = useState(false);
   const [cameraResetSeq, setCameraResetSeq] = useState(0);
   const [showShortcuts, setShowShortcuts] = useState(false);
+  const [docsOpen, setDocsOpen] = useState(false);
+  const [docsMounted, setDocsMounted] = useState(false);
   // Rule 5: Defer workbench-deep chunk strictly +200ms so T=0 fetches <= 4 chunks
   const [mountDeepLabs, setMountDeepLabs] = useState(false);
+
+  const docsOpenRef = useRef(false);
+  docsOpenRef.current = docsOpen;
 
   const renameIdxRef = useRef<Record<string, number>>({ SGN: 0, TYO: 0, SFO: 0 });
   const colorIdxRef = useRef<Record<string, number>>({ SGN: 0, TYO: 1, SFO: 2 });
@@ -86,6 +97,7 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     const onKeyDown = (ev: KeyboardEvent) => {
+      if (docsOpenRef.current) return;
       const action = matchStudioShortcut(ev, DEEP_LAB_ORDER.length);
       if (!action) return;
       switch (action.type) {
@@ -364,6 +376,41 @@ export const App: React.FC = () => {
         </div>
 
         <div className="topbar-controls">
+          <button
+            type="button"
+            data-testid="project-docs-launcher"
+            className={`topbar-btn topbar-btn-docs ${docsOpen ? 'active' : ''}`}
+            aria-haspopup="dialog"
+            aria-expanded={docsOpen}
+            onClick={() => {
+              setShowShortcuts(false);
+              setDocsMounted(true);
+              setDocsOpen(true);
+            }}
+          >
+            <svg
+              className="topbar-docs-icon"
+              width="12"
+              height="12"
+              viewBox="0 0 16 16"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M3 2.5h6.5L13 6v7.5H3V2.5Z"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinejoin="miter"
+              />
+              <path
+                d="M9.5 2.5V6H13M5.5 8.5h5M5.5 11h3.5"
+                stroke="currentColor"
+                strokeWidth="1.4"
+              />
+            </svg>
+            <span>{copy.btnProjectDocs}</span>
+          </button>
+
           <button
             type="button"
             className="topbar-btn"
@@ -747,6 +794,16 @@ export const App: React.FC = () => {
             </span>
           </div>
         </aside>
+      )}
+      {docsMounted && (
+        <Suspense fallback={null}>
+          <LazyProjectDocsDrawer
+            isOpen={docsOpen}
+            onClose={() => setDocsOpen(false)}
+            locale={locale}
+            lightingTheme={lightingTheme}
+          />
+        </Suspense>
       )}
     </div>
   );

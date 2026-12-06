@@ -1250,7 +1250,7 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
         />
       )}
 
-      {/* Top-Left Single-Source Telemetry & Camera Toolbar (Zero backdrop-blur per Rule 11) */}
+      {/* Top-Left Single-Source Telemetry & Camera Toolbar (Zero per Rule 11) */}
       <div className="stage-hud-top-left">
         <span
           className={`stage-fps-pill ${isPaused ? 'paused' : ''}`}

@@ -9,6 +9,7 @@ import {
 import { Locale, TRANSLATIONS } from './i18n/translations';
 import { StudioLightingTheme } from './graphics/proceduralPmrem';
 import { matchStudioShortcut } from './utils/studioMotion';
+import { CollabActivityPhaseId } from './engines/collabActivityDirector';
 import type { DeepLabModule } from './components/WorkbenchDeepLabs';
 
 const LazyChronologyLoomStage3D = lazy(() =>
@@ -47,7 +48,7 @@ const REPLICA_ACCENTS: Record<string, string> = {
 function createInitialCluster(): SplitBrainCluster {
   const cluster = new SplitBrainCluster();
   cluster.seedBaselineBlueprint();
-  cluster.runConcurrentEditStorm(true);
+  cluster.runConcurrentEditStorm(false);
   return cluster;
 }
 
@@ -61,6 +62,7 @@ export const App: React.FC = () => {
   const [locale, setLocale] = useState<Locale>('EN');
   const [lightingTheme, setLightingTheme] = useState<StudioLightingTheme>('daylight');
   const [cutawayEnabled, setCutawayEnabled] = useState(false);
+  const [collabPhase, setCollabPhase] = useState<CollabActivityPhaseId>('CO_EDITING');
   const [activeLab, setActiveLab] = useState<DeepLabModule>('ARENA');
   const [selectedReplicaId, setSelectedReplicaId] = useState<string>('SGN');
   const [selectedOp, setSelectedOp] = useState<CrdtOperation | null>(null);
@@ -152,20 +154,62 @@ export const App: React.FC = () => {
 
   const handleSeverLinks = () => {
     cluster.severAllLinks();
+    setCollabPhase('OFFLINE_SPLIT');
     setSeverPulseId((n) => n + 1);
     bump();
   };
 
   const handleRunStorm = () => {
     cluster.runConcurrentEditStorm(true);
+    setCollabPhase('OFFLINE_SPLIT');
     setSeverPulseId((n) => n + 1);
     bump();
   };
 
   const handleHealConverge = () => {
     cluster.healAndConverge();
+    setCollabPhase('CRDT_MERGE');
     setHealPulseId((n) => n + 1);
     bump();
+  };
+
+  const handleCollabPhaseChange = (
+    nextPhase: CollabActivityPhaseId,
+    source: 'manual' | 'auto',
+  ) => {
+    setCollabPhase(nextPhase);
+    if (nextPhase === 'CO_EDITING') {
+      if (cluster.isPartitioned) {
+        cluster.healAndConverge();
+        bump();
+      }
+      return;
+    }
+    if (nextPhase === 'OFFLINE_SPLIT') {
+      if (source === 'manual') {
+        cluster.runConcurrentEditStorm(true);
+      } else {
+        cluster.severAllLinks();
+      }
+      setSeverPulseId((n) => n + 1);
+      bump();
+      return;
+    }
+    if (nextPhase === 'CRDT_MERGE') {
+      if (cluster.isPartitioned) {
+        cluster.healAndConverge();
+      } else if (source === 'manual') {
+        cluster.runConcurrentEditStorm(false);
+      }
+      setHealPulseId((n) => n + 1);
+      bump();
+      return;
+    }
+    if (nextPhase === 'BIT_IDENTICAL') {
+      cluster.healAndConverge();
+      setHealPulseId((n) => n + 1);
+      bump();
+    }
   };
 
   const handleTogglePartition = () => {
@@ -182,6 +226,7 @@ export const App: React.FC = () => {
     clusterRef.current = fresh;
     setSelectedOp(null);
     setLastGcSummary(null);
+    setCollabPhase('CO_EDITING');
     setHealPulseId((n) => n + 1);
     bump();
   };
@@ -381,6 +426,8 @@ export const App: React.FC = () => {
                 onSelectReplica={setSelectedReplicaId}
                 onTogglePartition={handleTogglePartition}
                 onToggleCutaway={() => setCutawayEnabled((v) => !v)}
+                collabPhase={collabPhase}
+                onCollabPhaseChange={handleCollabPhaseChange}
                 copy={copy}
                 locale={locale}
                 isPaused={isScenePaused}

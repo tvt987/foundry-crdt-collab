@@ -22,6 +22,18 @@ import {
   createStudioCycloramaMaterial,
 } from '../graphics/foundryShaders';
 import { StudioStageRuntime, dampFactor } from '../graphics/studioStageRuntime';
+import { createLivingCollabActors } from '../graphics/livingCollabActors';
+import {
+  COLLAB_PHASES,
+  COLLAB_PHASE_ORDER,
+  CollabActivityPhaseId,
+  CollabDirectorState,
+  advanceCollabDirector,
+  createInitialCollabDirectorState,
+  evaluateCollabChoreography,
+  selectCollabPhase,
+  toggleCollabAutoCycle,
+} from '../engines/collabActivityDirector';
 
 export type CameraPreset = 'HERO' | 'SHUTTER_MACRO' | 'MERGE_BRIDGE' | 'TOP_DOWN';
 
@@ -37,6 +49,8 @@ interface ChronologyLoomStage3DProps {
   onSelectReplica: (replicaId: string) => void;
   onTogglePartition: () => void;
   onToggleCutaway: () => void;
+  collabPhase: CollabActivityPhaseId;
+  onCollabPhaseChange: (phase: CollabActivityPhaseId, source: 'manual' | 'auto') => void;
   copy: WorkbenchCopy;
   locale: Locale;
   isPaused: boolean;
@@ -61,10 +75,10 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { readonly pos: readonly [number, number, number]; readonly target: readonly [number, number, number] }
 > = {
-  HERO: { pos: [0.25, 7.6, 15.1], target: [0.15, 1.05, 0.0] },
+  HERO: { pos: [0.15, 7.2, 20.2], target: [0.15, 1.72, 0.45] },
   SHUTTER_MACRO: { pos: [-4.4, 3.2, 7.2], target: [0.5, 1.15, -0.2] },
   MERGE_BRIDGE: { pos: [10.8, 4.4, 8.0], target: [4.9, 1.65, 0.0] },
-  TOP_DOWN: { pos: [0.1, 16.4, 1.6], target: [0.1, 0.15, 0.0] },
+  TOP_DOWN: { pos: [0.15, 20.6, 2.2], target: [0.15, 0.2, 0.3] },
 };
 
 const MAX_PRISM_INSTANCES = 96;
@@ -127,6 +141,8 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
   onSelectReplica,
   onTogglePartition,
   onToggleCutaway,
+  collabPhase,
+  onCollabPhaseChange,
   copy,
   locale,
   isPaused,
@@ -139,6 +155,7 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
   const [preset, setPreset] = useState<CameraPreset>('HERO');
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [zoomDisplay, setZoomDisplay] = useState(100);
+  const [autoCycle, setAutoCycle] = useState(false);
 
   const presetRef = useRef<CameraPreset>('HERO');
   const snapshotRef = useRef<ClusterConvergenceSnapshot>(snapshot);
@@ -146,6 +163,8 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
   const lightingRef = useRef<StudioLightingTheme>(lightingTheme);
   const cutawayRef = useRef<boolean>(cutawayEnabled);
   const selectedOpRef = useRef<CrdtOperation | null>(selectedOp);
+  const isPausedRef = useRef<boolean>(isPaused);
+  const directorRef = useRef<CollabDirectorState>(createInitialCollabDirectorState(collabPhase, false));
   const healBurstRef = useRef<number>(0);
   const severShockRef = useRef<number>(0.45);
   const aspectRef = useRef<number>(1.65);
@@ -154,8 +173,9 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
     onSelectOp,
     onSelectReplica,
     onTogglePartition,
+    onCollabPhaseChange,
   });
-  callbacksRef.current = { onSelectOp, onSelectReplica, onTogglePartition };
+  callbacksRef.current = { onSelectOp, onSelectReplica, onTogglePartition, onCollabPhaseChange };
 
   const orbitRef = useRef({
     dragging: false,
@@ -177,11 +197,34 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
   }, [preset]);
 
   useEffect(() => {
+    isPausedRef.current = isPaused;
     runtimeRef.current?.setPaused(isPaused);
     if (isPaused && fpsPillRef.current) {
       fpsPillRef.current.textContent = 'PAUSED · 0.0ms';
     }
   }, [isPaused]);
+
+  useEffect(() => {
+    if (directorRef.current.phase !== collabPhase) {
+      directorRef.current = selectCollabPhase(directorRef.current, collabPhase, {
+        preserveAutoCycle: true,
+      });
+      runtimeRef.current?.renderOnceImmediate();
+    }
+  }, [collabPhase]);
+
+  const handleSelectCollabPhase = (nextPhase: CollabActivityPhaseId) => {
+    directorRef.current = selectCollabPhase(directorRef.current, nextPhase);
+    setAutoCycle(false);
+    onCollabPhaseChange(nextPhase, 'manual');
+    runtimeRef.current?.renderOnceImmediate();
+  };
+
+  const handleToggleAutoCycle = () => {
+    directorRef.current = toggleCollabAutoCycle(directorRef.current);
+    setAutoCycle(directorRef.current.autoCycle);
+    runtimeRef.current?.renderOnceImmediate();
+  };
 
   useEffect(() => {
     if (cameraResetSeq > 0) {
@@ -829,6 +872,19 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
     gossipGroup.add(mergeDisk);
 
     // -----------------------------------------------------------------------
+    // 7. Wave 18 Living World: Distributed Collaborator Avatars, Delta Arcs & SEC Halo
+    // -----------------------------------------------------------------------
+    const livingActors = createLivingCollabActors({
+      registry: reg,
+      isSoftware: isSw,
+      titaniumMat,
+      bronzeMat,
+      goldMat,
+      obsidianMat,
+    });
+    scene.add(livingActors.root);
+
+    // -----------------------------------------------------------------------
     // Data Sync (Outside rAF — Zero Per-Frame Allocations!)
     // -----------------------------------------------------------------------
     let activeOps: CrdtOperation[] = [];
@@ -1083,6 +1139,23 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
       const shutterHits = raycaster.intersectObjects(clickableShutters, false);
       if (shutterHits.length > 0) {
         callbacksRef.current.onTogglePartition();
+        return;
+      }
+
+      const actorHits = raycaster.intersectObjects(
+        livingActors.clickableActors as THREE.Object3D[],
+        true,
+      );
+      if (actorHits.length > 0) {
+        let cursor: THREE.Object3D | null = actorHits[0].object;
+        while (cursor) {
+          const rId = cursor.userData?.replicaId as string | undefined;
+          if (rId) {
+            callbacksRef.current.onSelectReplica(rId);
+            return;
+          }
+          cursor = cursor.parent;
+        }
       }
     };
 
@@ -1216,6 +1289,19 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
         selectionHalo.rotation.y = elapsedSec * 1.8;
         selectionHalo.rotation.x = Math.PI * 0.32 + Math.sin(elapsedSec * 2.0) * 0.15;
       }
+
+      // Wave 18 Living World Choreography Update
+      const prevPhase = directorRef.current.phase;
+      directorRef.current = advanceCollabDirector(directorRef.current, dt, isPausedRef.current);
+      if (directorRef.current.phase !== prevPhase) {
+        callbacksRef.current.onCollabPhaseChange(directorRef.current.phase, 'auto');
+      }
+      const collabTargets = evaluateCollabChoreography(directorRef.current);
+      livingActors.update(dt, elapsedSec, collabTargets, {
+        isDark: lightingRef.current === 'obsidian',
+        converged: snap.converged,
+        healBurst: healBurstRef.current,
+      });
     });
 
     return () => {
@@ -1249,6 +1335,71 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
           aria-label="Interactive 3D Local-First CRDT Chronology Loom and Causal DAG Table"
         />
       )}
+
+      {/* Wave 18 Compact CRDT Live Collaboration Bar (DOM-first so phase buttons match directly) */}
+      <div
+        className="stage-collab-bar"
+        role="toolbar"
+        aria-label={locale === 'VI' ? 'Điều phối hoạt động đồng tác CRDT 3D' : 'CRDT Live Collaboration Director'}
+      >
+        <span className="collab-bar-kicker">
+          <span
+            className="collab-kicker-dot"
+            style={{ background: COLLAB_PHASES[collabPhase].accentHex }}
+            aria-hidden="true"
+          />
+          {copy.collabBarTitle}
+        </span>
+
+        <div className="collab-phase-group" role="group" aria-label="CRDT Collaboration Phases">
+          {COLLAB_PHASE_ORDER.map((phaseId) => {
+            const desc = COLLAB_PHASES[phaseId];
+            const isActive = collabPhase === phaseId;
+            return (
+              <button
+                key={phaseId}
+                type="button"
+                className={`collab-phase-btn ${isActive ? 'active' : ''}`}
+                style={
+                  isActive
+                    ? { background: desc.accentHex, borderColor: desc.accentHex, color: '#ffffff' }
+                    : undefined
+                }
+                aria-pressed={isActive}
+                title={locale === 'VI' ? desc.statusVi : desc.statusEn}
+                onClick={() => handleSelectCollabPhase(phaseId)}
+              >
+                <span className="collab-step-num">0{desc.stepNumber}</span>
+                <span>{locale === 'VI' ? desc.labelVi : desc.labelEn}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          className={`collab-auto-btn ${autoCycle ? 'active' : ''}`}
+          aria-pressed={autoCycle}
+          onClick={handleToggleAutoCycle}
+        >
+          <svg
+            className="collab-auto-icon"
+            width="11"
+            height="11"
+            viewBox="0 0 16 16"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M13.5 8A5.5 5.5 0 1 1 11.8 4.1M12.5 2.2v2.7h-2.7"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="square"
+            />
+          </svg>
+          <span>{autoCycle ? copy.collabAutoActive : copy.collabAutoCycle}</span>
+        </button>
+      </div>
 
       {/* Top-Left Single-Source Telemetry & Camera Toolbar (Zero per Rule 11) */}
       <div className="stage-hud-top-left">

@@ -74,6 +74,10 @@ export interface WorkbenchCopy {
   hudSyncArcs: string;
   hudOpsGossiped: string;
   hudClearSelection: string;
+  // Living World CRDT Live Collaboration Bar
+  collabBarTitle: string;
+  collabAutoCycle: string;
+  collabAutoActive: string;
   // OpLog Chart
   chartTitle: string;
   chartUniqueOps: string;
@@ -227,6 +231,9 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     hudSyncArcs: 'SYNC ARCS:',
     hudOpsGossiped: 'OPS',
     hudClearSelection: 'CLEAR',
+    collabBarTitle: 'LIVE COLLAB',
+    collabAutoCycle: 'AUTO-CYCLE',
+    collabAutoActive: 'AUTO ON',
     chartTitle: 'OP-LOG GROWTH & TOMBSTONE MEMORY PROFILE',
     chartUniqueOps: 'UNIQUE OPS',
     chartLiveNodes: 'LIVE RGA',
@@ -375,6 +382,9 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     hudSyncArcs: 'CUNG SYNC:',
     hudOpsGossiped: 'LỆNH',
     hudClearSelection: 'BỎ CHỌN',
+    collabBarTitle: 'ĐỒNG TÁC TRỰC TIẾP',
+    collabAutoCycle: 'TỰ ĐỘNG',
+    collabAutoActive: 'ĐANG TỰ ĐỘNG',
     chartTitle: 'TĂNG TRƯỞNG OP-LOG & BỘ NHỚ BIA MỘ',
     chartUniqueOps: 'LỆNH DUY NHẤT',
     chartLiveNodes: 'NÚT SỐNG',

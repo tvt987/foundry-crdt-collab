@@ -36,14 +36,89 @@ export interface RenderTierProfile {
   readonly tier: RenderTier;
   readonly rendererString: string;
   readonly vendorString: string;
+  readonly isIntegratedGpu: boolean;
   readonly maxDpr: number;
   readonly shadowMapSize: number;
+  readonly shadowMapType: THREE.ShadowMapType;
   readonly minFrameIntervalMs: number;
   readonly shadowAutoUpdate: boolean;
+  readonly allowLazyBloom: boolean;
+}
+
+export interface LazyPostProcessorHandle {
+  render(): void;
+  setSize(width: number, height: number): void;
+  dispose(): void;
 }
 
 const SOFTWARE_GPU_PATTERN =
   /swiftshader|llvmpipe|softpipe|mesa\s+offscreen|microsoft\s+basic\s+render|virtualbox|vmware|swrast/i;
+
+const INTEGRATED_GPU_PATTERN =
+  /intel|uhd|iris|radeon(?:\(tm\))?\s+(?:graphics|vega)|vega\s+\d|mali|adreno|powervr/i;
+
+export function isIntegratedGpuRenderer(rendererString: string): boolean {
+  return INTEGRATED_GPU_PATTERN.test(rendererString || '');
+}
+
+export function shouldEnableLazyBloom(profile: RenderTierProfile): boolean {
+  return (
+    profile.tier === 'high-gpu' &&
+    !profile.isIntegratedGpu &&
+    profile.allowLazyBloom
+  );
+}
+
+/**
+ * Lazy dynamic postprocessing loader (EffectComposer + UnrealBloomPass + OutputPass).
+ * Strictly bypassed (0 bytes fetched, 0 GPU passes) on balanced-swiftshader and integrated GPUs.
+ */
+export async function loadLazyBloomPostProcessor(options: {
+  readonly profile: RenderTierProfile;
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene: THREE.Scene;
+  readonly camera: THREE.PerspectiveCamera;
+  readonly width: number;
+  readonly height: number;
+}): Promise<LazyPostProcessorHandle | null> {
+  if (!shouldEnableLazyBloom(options.profile)) {
+    return null;
+  }
+  try {
+    const [composerMod, renderPassMod, bloomPassMod, outputPassMod] = await Promise.all([
+      import('three/examples/jsm/postprocessing/EffectComposer.js'),
+      import('three/examples/jsm/postprocessing/RenderPass.js'),
+      import('three/examples/jsm/postprocessing/UnrealBloomPass.js'),
+      import('three/examples/jsm/postprocessing/OutputPass.js'),
+    ]);
+    const composer = new composerMod.EffectComposer(options.renderer);
+    composer.setSize(options.width, options.height);
+    const renderPass = new renderPassMod.RenderPass(options.scene, options.camera);
+    const bloomPass = new bloomPassMod.UnrealBloomPass(
+      new THREE.Vector2(options.width, options.height),
+      0.2,
+      0.32,
+      0.92,
+    );
+    const outputPass = new outputPassMod.OutputPass();
+    composer.addPass(renderPass);
+    composer.addPass(bloomPass);
+    composer.addPass(outputPass);
+    return {
+      render: () => composer.render(),
+      setSize: (w: number, h: number) => {
+        composer.setSize(w, h);
+        bloomPass.setSize(w, h);
+      },
+      dispose: () => {
+        bloomPass.dispose();
+        composer.dispose();
+      },
+    };
+  } catch {
+    return null;
+  }
+}
 
 export function detectRenderTier(
   gl: WebGLRenderingContext | WebGL2RenderingContext | null,
@@ -80,21 +155,28 @@ export function detectRenderTier(
       tier: 'balanced-swiftshader',
       rendererString,
       vendorString,
+      isIntegratedGpu: false,
       maxDpr: 1.0,
       shadowMapSize: 512,
+      shadowMapType: THREE.BasicShadowMap,
       minFrameIntervalMs: 145,
       shadowAutoUpdate: false,
+      allowLazyBloom: false,
     };
   }
 
+  const integrated = isIntegratedGpuRenderer(rendererString);
   return {
     tier: 'high-gpu',
     rendererString,
     vendorString,
-    maxDpr: 2.0,
-    shadowMapSize: 2048,
+    isIntegratedGpu: integrated,
+    maxDpr: integrated ? 1.25 : 1.5,
+    shadowMapSize: integrated ? 512 : 1024,
+    shadowMapType: THREE.PCFSoftShadowMap,
     minFrameIntervalMs: 0,
     shadowAutoUpdate: true,
+    allowLazyBloom: !integrated,
   };
 }
 
@@ -243,13 +325,16 @@ export class StudioStageRuntime {
   private isDisposed = false;
   private resizeObserver: ResizeObserver | null = null;
   private intersectionObserver: IntersectionObserver | null = null;
-  // Wave 15 v2: Real-GPU Adaptive Smoothness
+  // Wave 15 v2 + 19G: Real-GPU Adaptive Smoothness & Lazy Discrete Bloom
   private hwDprScale = 1.0;
   private isModalPaused = false;
   private resizeRafId: number | null = null;
   private hwSlowStreak = 0;
   private hwLastTickMs = 0;
   private scrollingUntilMs = 0;
+  private postProcessor: LazyPostProcessorHandle | null = null;
+  private lastWidth = 960;
+  private lastHeight = 580;
 
   public constructor(options: StudioStageRuntimeOptions) {
     this.container = options.container;
@@ -283,9 +368,8 @@ export class StudioStageRuntime {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.shadowMap.needsUpdate = true;
-    this.renderer.shadowMap.type = isSw ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    // Wave 19G: 512 BasicShadowMap on SwiftShader, <=1024 PCFSoftShadowMap on discrete GPU
+    this.renderer.shadowMap.type = this.tierProfile.shadowMapType;
     // Rule 10 / 11H law: shadowMap.autoUpdate = false on balanced-swiftshader
     this.renderer.shadowMap.autoUpdate = this.tierProfile.shadowAutoUpdate;
     this.renderer.shadowMap.needsUpdate = true;
@@ -298,6 +382,25 @@ export class StudioStageRuntime {
 
     this.resize();
     this.attachLifecycleObservers();
+
+    // Wave 19G: Optional lazy postprocessing ONLY on discrete high-GPU (0 bytes on SwiftShader/iGPU)
+    if (shouldEnableLazyBloom(this.tierProfile)) {
+      void loadLazyBloomPostProcessor({
+        profile: this.tierProfile,
+        renderer: this.renderer,
+        scene: this.scene,
+        camera: this.camera,
+        width: this.lastWidth,
+        height: this.lastHeight,
+      }).then((handle) => {
+        if (!handle) return;
+        if (this.isDisposed || this.hwDprScale < 0.99) {
+          handle.dispose();
+          return;
+        }
+        this.postProcessor = handle;
+      });
+    }
   }
 
   public get renderTier(): RenderTier {
@@ -325,15 +428,18 @@ export class StudioStageRuntime {
     const rect = this.container.getBoundingClientRect();
     const width = Math.max(280, Math.floor(rect.width || this.container.clientWidth || 960));
     const height = Math.max(280, Math.floor(rect.height || this.container.clientHeight || 580));
+    this.lastWidth = width;
+    this.lastHeight = height;
     const nativeDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
     const dpr = Math.min(nativeDpr, this.tierProfile.maxDpr);
 
     const effectiveDpr =
       this.tierProfile.tier === 'high-gpu'
-        ? Math.max(0.85, Math.min(dpr, this.isIntegratedHardwareGpu() ? 1.25 : 1.5) * this.hwDprScale)
+        ? Math.max(0.85, Math.min(dpr, this.tierProfile.isIntegratedGpu ? 1.25 : 1.5) * this.hwDprScale)
         : dpr;
     this.renderer.setPixelRatio(effectiveDpr);
     this.renderer.setSize(width, height, false);
+    this.postProcessor?.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.invalidateShadows();
@@ -356,7 +462,11 @@ export class StudioStageRuntime {
     const hadShadowBake = this.renderer.shadowMap.needsUpdate;
     this.frameCallback?.(0, this.elapsedSec);
     const t0 = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    if (this.postProcessor) {
+      this.postProcessor.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     const cpuWorkMs = performance.now() - t0;
     if (!hadShadowBake) {
       const sample = this.perfGuard.recordCpuRenderMs(cpuWorkMs, now);
@@ -472,7 +582,11 @@ export class StudioStageRuntime {
 
     const hadShadowBake = this.renderer.shadowMap.needsUpdate;
     const t0 = performance.now();
-    this.renderer.render(this.scene, this.camera);
+    if (this.postProcessor) {
+      this.postProcessor.render();
+    } else {
+      this.renderer.render(this.scene, this.camera);
+    }
     const cpuWorkMs = performance.now() - t0;
 
     this.insertSwGpuFence();
@@ -496,17 +610,13 @@ export class StudioStageRuntime {
     this.scheduleNextTick();
   };
 
-  private isIntegratedHardwareGpu(): boolean {
-    return /intel|uhd|iris|radeon\s+graphics|radeon\(tm\)\s+vega|vega\s+\d|mali|adreno|powervr/i.test(
-      this.tierProfile.rendererString || '',
-    );
-  }
-
   private readonly handleModalPause = (ev: Event): void => {
     const paused = Boolean((ev as CustomEvent<{ paused?: boolean }>).detail?.paused);
     if (paused === this.isModalPaused) return;
     this.isModalPaused = paused;
-    if (!paused && !this.isDisposed) {
+    if (paused) {
+      this.cancelScheduled();
+    } else if (!this.isDisposed) {
       this.handleVisibilityChange();
     }
   };
@@ -514,10 +624,9 @@ export class StudioStageRuntime {
   private stepDownHardwareQuality(): void {
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
-    const selfAny = this as unknown as { postProcessor?: { dispose(): void } | null };
-    if (selfAny.postProcessor) {
-      selfAny.postProcessor.dispose();
-      selfAny.postProcessor = null;
+    if (this.postProcessor) {
+      this.postProcessor.dispose();
+      this.postProcessor = null;
       return;
     }
     const nextScale = this.hwDprScale > 0.86 ? 0.85 : this.hwDprScale > 0.73 ? 0.72 : this.hwDprScale;
@@ -534,7 +643,7 @@ export class StudioStageRuntime {
   private readonly handleVisibilityChange = (): void => {
     if (typeof document !== 'undefined') {
       this.isDocumentHidden = document.hidden;
-      if (!this.isDocumentHidden && this.isInViewport && !this.isPaused) {
+      if (!this.isDocumentHidden && this.isInViewport && !this.isPaused && !this.isModalPaused) {
         this.lastTimestampMs = performance.now();
         this.scheduleNextTick();
       } else if (this.isDocumentHidden) {
@@ -554,7 +663,13 @@ export class StudioStageRuntime {
       }
     }
     if (typeof ResizeObserver !== 'undefined') {
-      this.resizeObserver = new ResizeObserver(() => this.resize());
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.isDisposed || this.resizeRafId !== null) return;
+        this.resizeRafId = requestAnimationFrame(() => {
+          this.resizeRafId = null;
+          this.resize();
+        });
+      });
       this.resizeObserver.observe(this.container);
     }
     if (typeof IntersectionObserver !== 'undefined') {
@@ -562,7 +677,7 @@ export class StudioStageRuntime {
         (entries) => {
           const visible = entries.some((e) => e.isIntersecting && e.intersectionRatio >= 0.05);
           this.isInViewport = visible;
-          if (visible && !this.isDocumentHidden && !this.isPaused) {
+          if (visible && !this.isDocumentHidden && !this.isPaused && !this.isModalPaused) {
             this.lastTimestampMs = performance.now();
             this.scheduleNextTick();
           } else if (!visible) {
@@ -579,6 +694,11 @@ export class StudioStageRuntime {
     if (this.isDisposed) return;
     this.isDisposed = true;
     this.cancelScheduled();
+
+    if (this.postProcessor) {
+      this.postProcessor.dispose();
+      this.postProcessor = null;
+    }
 
     if (this.activeSync && this.isWebGL2) {
       const gl = this.renderer.getContext() as WebGL2RenderingContext;

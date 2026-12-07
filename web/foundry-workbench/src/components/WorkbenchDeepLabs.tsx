@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { startTransition, useDeferredValue, useMemo } from 'react';
 import {
   ClusterConvergenceSnapshot,
   ClusterGcSummary,
@@ -78,9 +78,10 @@ export const WorkbenchDeepLabs: React.FC<WorkbenchDeepLabsProps> = ({
   onTriggerGc,
   onDeleteSpatial,
 }) => {
+  const deferredOperations = useDeferredValue(operations);
   const secProof = useMemo(
-    () => verifyStrongEventualConsistency(operations),
-    [operations],
+    () => verifyStrongEventualConsistency(deferredOperations),
+    [deferredOperations],
   );
 
   const labs: ReadonlyArray<{ id: DeepLabModule; label: string }> = [
@@ -120,7 +121,7 @@ export const WorkbenchDeepLabs: React.FC<WorkbenchDeepLabsProps> = ({
             role="tab"
             aria-selected={activeLab === lab.id}
             className={`deep-lab-tab ${activeLab === lab.id ? 'active' : ''}`}
-            onClick={() => onSelectLab(lab.id)}
+            onClick={() => startTransition(() => onSelectLab(lab.id))}
           >
             {lab.label}
           </button>

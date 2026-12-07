@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   ClusterConvergenceSnapshot,
   ClusterGcSummary,
@@ -32,13 +32,19 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
   onDeleteSpatial
 }) => {
   const [filterMode, setFilterMode] = useState<'ALL' | 'LIVE' | 'TOMBSTONE'>('ALL');
+  const deferredRgaNodes = useDeferredValue(rgaNodes);
+  const deferredFilterMode = useDeferredValue(filterMode);
   const rep = snapshot.replicas[selectedReplicaId] ?? snapshot.replicas.SGN;
 
-  const filteredNodes = rgaNodes.filter((n) => {
-    if (filterMode === 'LIVE') return !n.deleted;
-    if (filterMode === 'TOMBSTONE') return n.deleted;
-    return true;
-  });
+  const filteredNodes = useMemo(
+    () =>
+      deferredRgaNodes.filter((n) => {
+        if (deferredFilterMode === 'LIVE') return !n.deleted;
+        if (deferredFilterMode === 'TOMBSTONE') return n.deleted;
+        return true;
+      }),
+    [deferredRgaNodes, deferredFilterMode],
+  );
 
   return (
     <div>
@@ -103,7 +109,7 @@ export const RgaSpatialInspector: React.FC<RgaSpatialInspectorProps> = ({
                   key={mode}
                   type="button"
                   className={`btn btn-sm ${filterMode === mode ? 'btn-active' : ''}`}
-                  onClick={() => setFilterMode(mode)}
+                  onClick={() => startTransition(() => setFilterMode(mode))}
                 >
                   {mode} ({mode === 'ALL' ? rgaNodes.length : mode === 'LIVE' ? rep.rgaLiveNodes : rep.rgaTombstones})
                 </button>

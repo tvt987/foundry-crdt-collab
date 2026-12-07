@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { startTransition, useDeferredValue, useMemo, useRef, useState } from 'react';
 import { DEFAULT_REPLICA_IDS } from '../engines/crdtEngine';
 import {
   MOVE_TREE_ROOT_ID,
@@ -45,8 +45,9 @@ export const MoveTreeWorkbench: React.FC<MoveTreeWorkbenchProps> = ({ copy }) =>
     'RACE EXECUTED: SGN(A->B) vs TYO(B->A) vs SFO(C->A1) // TYO UNDO/REDO SKIPPED CYCLE'
   );
 
-  const bump = () => setRev((r) => r + 1);
+  const bump = () => startTransition(() => setRev((r) => r + 1));
   const cluster = clusterRef.current;
+  const deferredRev = useDeferredValue(rev);
 
   const snapshot = useMemo(() => {
     void rev;
@@ -54,14 +55,14 @@ export const MoveTreeWorkbench: React.FC<MoveTreeWorkbenchProps> = ({ copy }) =>
   }, [cluster, rev]);
 
   const allMoves = useMemo(() => {
-    void rev;
+    void deferredRev;
     return cluster.collectAllUniqueMoves();
-  }, [cluster, rev]);
+  }, [cluster, deferredRev]);
 
   const proof = useMemo(() => {
-    void rev;
+    void deferredRev;
     return verifyMoveTreePermutations(allMoves);
-  }, [allMoves, rev]);
+  }, [allMoves, deferredRev]);
 
   const handleFireCycleRace = () => {
     const fresh = new MoveTreeCluster();

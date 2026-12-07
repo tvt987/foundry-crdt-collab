@@ -79,6 +79,14 @@ export interface WorkbenchCopy {
   collabBarTitle: string;
   collabAutoCycle: string;
   collabAutoActive: string;
+  // Wave 19G Guided Tour & Procedural Web Audio Foley
+  tourStart: string;
+  tourStop: string;
+  tourBadgePrefix: string;
+  tourNextStop: string;
+  soundOff: string;
+  soundOn: string;
+  soundUnavailable: string;
   // OpLog Chart
   chartTitle: string;
   chartUniqueOps: string;
@@ -236,6 +244,13 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     collabBarTitle: 'LIVE COLLAB',
     collabAutoCycle: 'AUTO-CYCLE',
     collabAutoActive: 'AUTO ON',
+    tourStart: 'Tour',
+    tourStop: 'Stop Tour',
+    tourBadgePrefix: 'TOUR',
+    tourNextStop: 'NEXT',
+    soundOff: 'Sound: OFF',
+    soundOn: 'Sound: ON',
+    soundUnavailable: 'Audio N/A',
     chartTitle: 'OP-LOG GROWTH & TOMBSTONE MEMORY PROFILE',
     chartUniqueOps: 'UNIQUE OPS',
     chartLiveNodes: 'LIVE RGA',
@@ -388,6 +403,13 @@ export const TRANSLATIONS: Record<Locale, WorkbenchCopy> = {
     collabBarTitle: 'ĐỒNG TÁC TRỰC TIẾP',
     collabAutoCycle: 'TỰ ĐỘNG',
     collabAutoActive: 'ĐANG TỰ ĐỘNG',
+    tourStart: 'Tham Quan',
+    tourStop: 'Dừng Tour',
+    tourBadgePrefix: 'THAM QUAN',
+    tourNextStop: 'TIẾP',
+    soundOff: 'Âm Thanh: TẮT',
+    soundOn: 'Âm Thanh: BẬT',
+    soundUnavailable: 'Không Có Âm',
     chartTitle: 'TĂNG TRƯỞNG OP-LOG & BỘ NHỚ BIA MỘ',
     chartUniqueOps: 'LỆNH DUY NHẤT',
     chartLiveNodes: 'NÚT SỐNG',

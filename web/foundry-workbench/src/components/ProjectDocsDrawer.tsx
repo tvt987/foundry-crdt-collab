@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Locale } from '../i18n/translations';
-import { StudioLightingTheme } from '../graphics/proceduralPmrem';
+import type { Locale } from '../i18n/translations';
+import type { StudioLightingTheme } from '../graphics/proceduralPmrem';
 import {
   MarkdownBlock,
   PROJECT_DOCS_CATALOG,

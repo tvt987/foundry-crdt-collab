@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { startTransition, useDeferredValue, useMemo, useState } from 'react';
 import {
   ClusterConvergenceSnapshot,
   CrdtOperation,
@@ -45,26 +45,36 @@ export const DeltaAntiEntropyWorkbench: React.FC<DeltaAntiEntropyWorkbenchProps>
 
   const [copyToast, setCopyToast] = useState<string | null>(null);
 
+  // Wave 19G: Defer heavy Merkle-DAG bandwidth & chaotic delivery recomputations (<16ms INP)
+  const deferredChurn = useDeferredValue(churnPercent);
+  const deferredReplicaCount = useDeferredValue(replicaCount);
+  const deferredChaosSeed = useDeferredValue(chaosSeed);
+  const deferredDupFactor = useDeferredValue(duplicationFactor);
+  const deferredDropPercent = useDeferredValue(dropPercent);
+  const deferredReorderPercent = useDeferredValue(reorderPercent);
+  const deferredChaosRun = useDeferredValue(chaosRunCounter);
+  const deferredOps = useDeferredValue(operations);
+
   const liveBandwidth = useMemo(
     () => measureLiveClusterDeltaSavings(replicas),
     [replicas, snapshot.totalUniqueOps, snapshot.converged]
   );
 
   const benchmark = useMemo(
-    () => runBandwidthBenchmark(churnPercent / 100, replicaCount, 16),
-    [churnPercent, replicaCount]
+    () => runBandwidthBenchmark(deferredChurn / 100, deferredReplicaCount, 16),
+    [deferredChurn, deferredReplicaCount]
   );
 
   const chaosProof = useMemo(() => {
-    void chaosRunCounter;
+    void deferredChaosRun;
     return simulateChaoticDelivery(
-      operations,
-      chaosSeed,
-      duplicationFactor,
-      dropPercent / 100,
-      reorderPercent / 100
+      deferredOps,
+      deferredChaosSeed,
+      deferredDupFactor,
+      deferredDropPercent / 100,
+      deferredReorderPercent / 100
     );
-  }, [operations, chaosSeed, duplicationFactor, dropPercent, reorderPercent, chaosRunCounter]);
+  }, [deferredOps, deferredChaosSeed, deferredDupFactor, deferredDropPercent, deferredReorderPercent, deferredChaosRun]);
 
   const certificate = useMemo(
     () => buildConvergenceAuditCertificate(snapshot, secProof, benchmark, chaosProof),
@@ -77,16 +87,20 @@ export const DeltaAntiEntropyWorkbench: React.FC<DeltaAntiEntropyWorkbenchProps>
   const focusedPoint = benchmark.curve[Math.min(selectedPointIdx, benchmark.curve.length - 1)];
 
   const applyChaosPreset = (dup: number, drop: number, reorder: number, seed: number) => {
-    setDuplicationFactor(dup);
-    setDropPercent(drop);
-    setReorderPercent(reorder);
-    setChaosSeed(seed);
-    setChaosRunCounter((c) => c + 1);
+    startTransition(() => {
+      setDuplicationFactor(dup);
+      setDropPercent(drop);
+      setReorderPercent(reorder);
+      setChaosSeed(seed);
+      setChaosRunCounter((c) => c + 1);
+    });
   };
 
   const handleRandomizeSeed = () => {
-    setChaosSeed((prev) => ((prev * 1103515245 + 12345) >>> 0) % 999999 + 1000);
-    setChaosRunCounter((c) => c + 1);
+    startTransition(() => {
+      setChaosSeed((prev) => ((prev * 1103515245 + 12345) >>> 0) % 999999 + 1000);
+      setChaosRunCounter((c) => c + 1);
+    });
   };
 
   const handleCopyCertificate = async () => {

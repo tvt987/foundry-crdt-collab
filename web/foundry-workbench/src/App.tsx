@@ -1,4 +1,13 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  startTransition,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   ClusterGcSummary,
   CrdtOperation,
@@ -7,9 +16,9 @@ import {
   hlcKey,
 } from './engines/crdtEngine';
 import { Locale, TRANSLATIONS } from './i18n/translations';
-import { StudioLightingTheme } from './graphics/proceduralPmrem';
+import type { StudioLightingTheme } from './graphics/proceduralPmrem';
 import { matchStudioShortcut } from './utils/studioMotion';
-import { CollabActivityPhaseId } from './engines/collabActivityDirector';
+import type { CollabActivityPhaseId } from './engines/collabActivityDirector';
 import type { DeepLabModule } from './components/WorkbenchDeepLabs';
 
 const LazyChronologyLoomStage3D = lazy(() =>
@@ -127,8 +136,14 @@ export const App: React.FC = () => {
   }, []);
 
   const bump = () => setRevision((r) => r + 1);
+  const bumpDeferred = () => startTransition(() => setRevision((r) => r + 1));
   const copy = TRANSLATIONS[locale];
   const cluster = clusterRef.current;
+
+  // Wave 19G: Defer heavy analytical/export computations so UI interactions stay <16ms INP
+  const deferredRevision = useDeferredValue(revision);
+  const deferredActiveLab = useDeferredValue(activeLab);
+  const deferredReplicaId = useDeferredValue(selectedReplicaId);
 
   const snapshot = useMemo(() => {
     void revision;
@@ -136,92 +151,100 @@ export const App: React.FC = () => {
   }, [cluster, revision]);
 
   const allOperations = useMemo(() => {
-    void revision;
+    void deferredRevision;
     return cluster.collectAllUniqueOperations();
-  }, [cluster, revision]);
+  }, [cluster, deferredRevision]);
 
   const metricsHistory = useMemo(() => {
-    void revision;
+    void deferredRevision;
     return [...cluster.metricsHistory];
-  }, [cluster, revision]);
+  }, [cluster, deferredRevision]);
 
   const selectedRgaNodes = useMemo(() => {
-    void revision;
-    return cluster.replicas[selectedReplicaId]?.rga.linearizeAll() ?? [];
-  }, [cluster, selectedReplicaId, revision]);
+    void deferredRevision;
+    return cluster.replicas[deferredReplicaId]?.rga.linearizeAll() ?? [];
+  }, [cluster, deferredReplicaId, deferredRevision]);
 
   const jsonExport = useMemo(() => {
-    void revision;
-    if (!mountDeepLabs || activeLab !== 'PROOF') return '';
+    void deferredRevision;
+    if (!mountDeepLabs || deferredActiveLab !== 'PROOF') return '';
     return cluster.exportDeltaSnapshotJson();
-  }, [cluster, mountDeepLabs, activeLab, revision]);
+  }, [cluster, mountDeepLabs, deferredActiveLab, deferredRevision]);
 
   const binaryExport = useMemo(() => {
-    void revision;
-    if (!mountDeepLabs || activeLab !== 'PROOF') {
+    void deferredRevision;
+    if (!mountDeepLabs || deferredActiveLab !== 'PROOF') {
       return { byteLength: 0, base64: '', hexPreview: '' };
     }
     return cluster.exportCompactBinaryBase64();
-  }, [cluster, mountDeepLabs, activeLab, revision]);
+  }, [cluster, mountDeepLabs, deferredActiveLab, deferredRevision]);
 
   const handleSeverLinks = () => {
     cluster.severAllLinks();
-    setCollabPhase('OFFLINE_SPLIT');
-    setSeverPulseId((n) => n + 1);
-    bump();
+    startTransition(() => {
+      setCollabPhase('OFFLINE_SPLIT');
+      setSeverPulseId((n) => n + 1);
+      bump();
+    });
   };
 
   const handleRunStorm = () => {
     cluster.runConcurrentEditStorm(true);
-    setCollabPhase('OFFLINE_SPLIT');
-    setSeverPulseId((n) => n + 1);
-    bump();
+    startTransition(() => {
+      setCollabPhase('OFFLINE_SPLIT');
+      setSeverPulseId((n) => n + 1);
+      bump();
+    });
   };
 
   const handleHealConverge = () => {
     cluster.healAndConverge();
-    setCollabPhase('CRDT_MERGE');
-    setHealPulseId((n) => n + 1);
-    bump();
+    startTransition(() => {
+      setCollabPhase('CRDT_MERGE');
+      setHealPulseId((n) => n + 1);
+      bump();
+    });
   };
 
   const handleCollabPhaseChange = (
     nextPhase: CollabActivityPhaseId,
     source: 'manual' | 'auto',
   ) => {
-    setCollabPhase(nextPhase);
-    if (nextPhase === 'CO_EDITING') {
-      if (cluster.isPartitioned) {
+    startTransition(() => {
+      setCollabPhase(nextPhase);
+      if (nextPhase === 'CO_EDITING') {
+        if (cluster.isPartitioned) {
+          cluster.healAndConverge();
+          bump();
+        }
+        return;
+      }
+      if (nextPhase === 'OFFLINE_SPLIT') {
+        if (source === 'manual') {
+          cluster.runConcurrentEditStorm(true);
+        } else {
+          cluster.severAllLinks();
+        }
+        setSeverPulseId((n) => n + 1);
+        bump();
+        return;
+      }
+      if (nextPhase === 'CRDT_MERGE') {
+        if (cluster.isPartitioned) {
+          cluster.healAndConverge();
+        } else if (source === 'manual') {
+          cluster.runConcurrentEditStorm(false);
+        }
+        setHealPulseId((n) => n + 1);
+        bump();
+        return;
+      }
+      if (nextPhase === 'BIT_IDENTICAL') {
         cluster.healAndConverge();
+        setHealPulseId((n) => n + 1);
         bump();
       }
-      return;
-    }
-    if (nextPhase === 'OFFLINE_SPLIT') {
-      if (source === 'manual') {
-        cluster.runConcurrentEditStorm(true);
-      } else {
-        cluster.severAllLinks();
-      }
-      setSeverPulseId((n) => n + 1);
-      bump();
-      return;
-    }
-    if (nextPhase === 'CRDT_MERGE') {
-      if (cluster.isPartitioned) {
-        cluster.healAndConverge();
-      } else if (source === 'manual') {
-        cluster.runConcurrentEditStorm(false);
-      }
-      setHealPulseId((n) => n + 1);
-      bump();
-      return;
-    }
-    if (nextPhase === 'BIT_IDENTICAL') {
-      cluster.healAndConverge();
-      setHealPulseId((n) => n + 1);
-      bump();
-    }
+    });
   };
 
   const handleTogglePartition = () => {
@@ -236,11 +259,13 @@ export const App: React.FC = () => {
     const fresh = new SplitBrainCluster();
     fresh.seedBaselineBlueprint();
     clusterRef.current = fresh;
-    setSelectedOp(null);
-    setLastGcSummary(null);
-    setCollabPhase('CO_EDITING');
-    setHealPulseId((n) => n + 1);
-    bump();
+    startTransition(() => {
+      setSelectedOp(null);
+      setLastGcSummary(null);
+      setCollabPhase('CO_EDITING');
+      setHealPulseId((n) => n + 1);
+      bump();
+    });
   };
 
   const handleReplicaTextChange = (replicaId: string, nextText: string) => {
@@ -253,7 +278,7 @@ export const App: React.FC = () => {
     if (!rep) return;
     const ops = rep.localInsertText(0, `${replicaId}:`);
     cluster.propagateIfConnected(replicaId, ops);
-    bump();
+    bumpDeferred();
   };
 
   const handleQuickDeleteLast = (replicaId: string) => {
@@ -262,7 +287,7 @@ export const App: React.FC = () => {
     const op = rep.localDeleteAt(rep.rga.liveNodeCount - 1);
     if (op) {
       cluster.propagateIfConnected(replicaId, [op]);
-      bump();
+      bumpDeferred();
     }
   };
 
@@ -273,7 +298,7 @@ export const App: React.FC = () => {
     const nx = ((current.x + 28) % 240) + 18;
     const ny = ((current.y + 22) % 165) + 18;
     cluster.applyReplicaSpatialMove(replicaId, elementId, nx, ny);
-    bump();
+    bumpDeferred();
   };
 
   const handleSpatialRename = (replicaId: string, elementId: string) => {
@@ -281,14 +306,14 @@ export const App: React.FC = () => {
     const idx = (renameIdxRef.current[replicaId] ?? 0) % bank.length;
     renameIdxRef.current[replicaId] = idx + 1;
     cluster.applyReplicaSpatialRename(replicaId, elementId, bank[idx]);
-    bump();
+    bumpDeferred();
   };
 
   const handleSpatialColor = (replicaId: string, elementId: string) => {
     const idx = (colorIdxRef.current[replicaId] ?? 0) % COLOR_CYCLE.length;
     colorIdxRef.current[replicaId] = idx + 1;
     cluster.applyReplicaSpatialStyle(replicaId, elementId, COLOR_CYCLE[idx]);
-    bump();
+    bumpDeferred();
   };
 
   const handleSpatialAdd = (replicaId: string) => {
@@ -306,7 +331,7 @@ export const App: React.FC = () => {
       `${replicaId} Unit #${num}`,
       fill,
     );
-    bump();
+    bumpDeferred();
   };
 
   const handleTombstoneNode = (replicaId: string, nodeKey: string) => {
@@ -314,23 +339,27 @@ export const App: React.FC = () => {
     if (!rep) return;
     const op = rep.localDeleteNode(nodeKey);
     cluster.propagateIfConnected(replicaId, [op]);
-    bump();
+    bumpDeferred();
   };
 
   const handleTriggerGc = () => {
     const summary = cluster.collectTombstonesAcrossCluster();
-    setLastGcSummary(summary);
-    bump();
+    startTransition(() => {
+      setLastGcSummary(summary);
+      bump();
+    });
   };
 
   const handleDeleteSpatial = (replicaId: string, elementId: string) => {
     cluster.applyReplicaSpatialRemove(replicaId, elementId);
-    bump();
+    bumpDeferred();
   };
 
   const openDeepLab = (lab: DeepLabModule) => {
-    setMountDeepLabs(true);
-    setActiveLab(lab);
+    startTransition(() => {
+      setMountDeepLabs(true);
+      setActiveLab(lab);
+    });
   };
 
   const maxTombstones = Math.max(
@@ -382,7 +411,18 @@ export const App: React.FC = () => {
             className={`topbar-btn topbar-btn-docs ${docsOpen ? 'active' : ''}`}
             aria-haspopup="dialog"
             aria-expanded={docsOpen}
+            onPointerEnter={() => {
+              void import('./components/ProjectDocsDrawer');
+            }}
+            onFocus={() => {
+              void import('./components/ProjectDocsDrawer');
+            }}
             onClick={() => {
+              if (typeof window !== 'undefined') {
+                window.dispatchEvent(
+                  new CustomEvent('tvt:pause-bg-webgl', { detail: { paused: true } }),
+                );
+              }
               setShowShortcuts(false);
               setDocsMounted(true);
               setDocsOpen(true);
@@ -481,6 +521,7 @@ export const App: React.FC = () => {
                 onTogglePause={() => setIsScenePaused((p) => !p)}
                 cameraResetSeq={cameraResetSeq}
                 onResetCamera={() => setCameraResetSeq((n) => n + 1)}
+                docsOpen={docsOpen}
               />
             </Suspense>
           </div>

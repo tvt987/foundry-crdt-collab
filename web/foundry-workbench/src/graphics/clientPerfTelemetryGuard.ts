@@ -101,6 +101,14 @@ const _right = new THREE.Vector3();
 const _up = new THREE.Vector3();
 const _targetPt = new THREE.Vector3();
 const _camForward = new THREE.Vector3();
+const _losTargets: readonly THREE.Vector3[] = [
+  new THREE.Vector3(),
+  new THREE.Vector3(),
+  new THREE.Vector3(),
+  new THREE.Vector3(),
+  new THREE.Vector3(),
+];
+const _opaqueMeshes: THREE.Mesh[] = [];
 
 function isOpaqueMaterial(mat: THREE.Material | THREE.Material[]): boolean {
   const arr = Array.isArray(mat) ? mat : [mat];
@@ -117,7 +125,7 @@ function isHeroTagged(obj: THREE.Object3D): boolean {
 }
 
 /**
- * Rule 13 5-Ray Hero Frustum Line-of-Sight Evaluator.
+ * Rule 13 5-Ray Hero Frustum Line-of-Sight Evaluator (zero per-call Vector3 allocations).
  * Casts 5 rays from camera.position to [center, center +- 0.35*R*right, center +- 0.35*R*up]
  * skipping transparent/additive overlays (material.transparent && material.opacity < 0.5).
  */
@@ -138,27 +146,25 @@ export function evaluateHeroFrustumSightline(
   _up.crossVectors(_right, _camForward).normalize();
 
   const offset = heroRadius * 0.35;
-  const targets: THREE.Vector3[] = [
-    heroCenter.clone(),
-    heroCenter.clone().addScaledVector(_right, offset),
-    heroCenter.clone().addScaledVector(_right, -offset),
-    heroCenter.clone().addScaledVector(_up, offset),
-    heroCenter.clone().addScaledVector(_up, -offset),
-  ];
+  _losTargets[0].copy(heroCenter);
+  _losTargets[1].copy(heroCenter).addScaledVector(_right, offset);
+  _losTargets[2].copy(heroCenter).addScaledVector(_right, -offset);
+  _losTargets[3].copy(heroCenter).addScaledVector(_up, offset);
+  _losTargets[4].copy(heroCenter).addScaledVector(_up, -offset);
 
-  const opaqueMeshes: THREE.Mesh[] = [];
+  _opaqueMeshes.length = 0;
   scene.traverse((obj) => {
     if (!obj.visible) return;
     if (obj instanceof THREE.Mesh && obj.userData?.tvtIgnoreSightline !== true) {
       if (isOpaqueMaterial(obj.material)) {
-        opaqueMeshes.push(obj);
+        _opaqueMeshes.push(obj);
       }
     }
   });
 
   let clearHits = 0;
-  for (const pt of targets) {
-    _targetPt.copy(pt);
+  for (let i = 0; i < _losTargets.length; i++) {
+    _targetPt.copy(_losTargets[i]);
     _dir.subVectors(_targetPt, camera.position);
     const dist = _dir.length();
     if (dist < 1e-4) {
@@ -170,7 +176,7 @@ export function evaluateHeroFrustumSightline(
     _raycaster.near = 0.05;
     _raycaster.far = dist + heroRadius * 1.4;
 
-    const hits = _raycaster.intersectObjects(opaqueMeshes, false);
+    const hits = _raycaster.intersectObjects(_opaqueMeshes, false);
     if (hits.length === 0) {
       clearHits += 1;
       continue;
@@ -181,10 +187,11 @@ export function evaluateHeroFrustumSightline(
     }
   }
 
-  const ratio = Math.round((clearHits / targets.length) * 100) / 100;
+  _opaqueMeshes.length = 0;
+  const ratio = Math.round((clearHits / _losTargets.length) * 100) / 100;
   return {
     clearHits,
-    totalRays: targets.length,
+    totalRays: _losTargets.length,
     heroLineOfSightRatio: ratio,
     heroLineOfSightClear: clearHits >= 4,
   };

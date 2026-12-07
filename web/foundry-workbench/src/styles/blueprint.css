@@ -537,7 +537,9 @@ body {
 }
 
 .collab-phase-btn,
-.collab-auto-btn {
+.collab-auto-btn,
+.collab-tour-btn,
+.collab-sound-btn {
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -555,7 +557,9 @@ body {
 }
 
 .collab-phase-btn:hover,
-.collab-auto-btn:hover {
+.collab-auto-btn:hover,
+.collab-tour-btn:hover,
+.collab-sound-btn:hover {
   border-color: var(--indigo);
   color: var(--indigo);
 }
@@ -575,8 +579,116 @@ body {
   color: #ffffff;
 }
 
+.collab-bar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--hairline-strong);
+  flex-shrink: 0;
+}
+
+.collab-tour-btn {
+  border-color: var(--indigo);
+  background: var(--indigo-soft);
+  color: var(--indigo);
+}
+
+.collab-tour-btn.active {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: #ffffff;
+}
+
+.collab-sound-btn.active {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
 .collab-auto-icon {
   flex-shrink: 0;
+}
+
+/* Wave 19G Active Guided Camera Tour Caption Strip (Opaque Surface — Zero backdrop-filter!) */
+.stage-tour-banner {
+  position: absolute;
+  bottom: 84px;
+  left: 10px;
+  right: 10px;
+  width: fit-content;
+  max-width: calc(100% - 20px);
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--indigo);
+  background: var(--hud-surface);
+  color: var(--hud-ink);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  z-index: 6;
+}
+
+.tour-banner-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: var(--indigo);
+  white-space: nowrap;
+}
+
+.tour-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--indigo);
+  flex-shrink: 0;
+}
+
+.tour-banner-title {
+  font-weight: 700;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.tour-pip-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.tour-pip-btn,
+.tour-action-btn {
+  appearance: none;
+  border: 1px solid var(--hud-border);
+  background: var(--sheet-bg);
+  color: var(--hud-ink);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tour-pip-btn.active {
+  background: var(--indigo);
+  border-color: var(--indigo);
+  color: #ffffff;
+}
+
+.tour-action-btn:hover,
+.tour-pip-btn:hover {
+  border-color: var(--indigo);
+  color: var(--indigo);
+}
+
+.tour-pip-btn.active:hover {
+  color: #ffffff;
 }
 
 /* Right Studio Command Rail (Zero Ellipsis, Zero Overflow) */
@@ -1981,8 +2093,21 @@ body {
   }
   .stage-hud-top-right {
     top: auto;
-    bottom: 78px;
+    bottom: 84px;
     right: 8px;
+  }
+  .stage-tour-banner {
+    top: 72px;
+    bottom: auto;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    padding: 4px 7px;
+    gap: 5px;
+    font-size: 9px;
+  }
+  .tour-banner-title {
+    white-space: normal;
   }
   .stage-collab-bar {
     bottom: 8px;
@@ -1990,15 +2115,18 @@ body {
     right: 8px;
     transform: none;
     max-width: none;
-    padding: 5px 6px;
-    gap: 4px;
+    padding: 4px 6px;
+    gap: 3px;
     justify-content: flex-start;
   }
-  .collab-bar-kicker {
+  .collab-bar-kicker,
+  .collab-bar-sep {
     display: none;
   }
   .collab-phase-btn,
-  .collab-auto-btn {
+  .collab-auto-btn,
+  .collab-tour-btn,
+  .collab-sound-btn {
     font-size: 9px;
     padding: 3px 6px;
   }

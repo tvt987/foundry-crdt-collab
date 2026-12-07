@@ -21,6 +21,7 @@ describe('Wave 18 CRDT Live Collaboration Activity Director', () => {
     ]);
 
     const emojiRe = /[\u2600-\u27BF]|[\uD83C-\uDBFF][\uDC00-\uDFFF]/;
+    const forbiddenHumanRe = /\b(?:minh|elena|engineer|architect minh|lead elena)\b/i;
     COLLAB_PHASE_ORDER.forEach((id, idx) => {
       const desc = COLLAB_PHASES[id];
       expect(desc.stepNumber).toBe(idx + 1);
@@ -31,6 +32,8 @@ describe('Wave 18 CRDT Live Collaboration Activity Director', () => {
       expect(emojiRe.test(desc.labelVi)).toBe(false);
       expect(emojiRe.test(desc.statusEn)).toBe(false);
       expect(emojiRe.test(desc.statusVi)).toBe(false);
+      expect(forbiddenHumanRe.test(desc.labelEn)).toBe(false);
+      expect(forbiddenHumanRe.test(desc.statusEn)).toBe(false);
     });
   });
 
@@ -97,21 +100,25 @@ describe('Wave 18 CRDT Live Collaboration Activity Director', () => {
     expect(state.phase).toBe('CO_EDITING');
   });
 
-  it('produces distinct choreography targets matching every Living World phase', () => {
+  it('produces distinct horological loom targets matching every phase', () => {
     const coEdit = evaluateCollabChoreography(createInitialCollabDirectorState('CO_EDITING'));
-    expect(coEdit.partitionShieldStrength).toBe(0);
+    expect(coEdit.blastDoorClosure).toBe(0);
     expect(coEdit.localQueueMode).toBe(0);
-    expect(coEdit.minhTypingTempo).toBeGreaterThan(1.0);
-    expect(coEdit.elenaTypingTempo).toBeGreaterThan(1.0);
+    expect(coEdit.shuttleATempo).toBeGreaterThan(1.0);
+    expect(coEdit.shuttleBTempo).toBeGreaterThan(1.0);
+    expect(coEdit.pendulumPhaseSpread).toBeLessThan(0.4);
 
     const offline = evaluateCollabChoreography(createInitialCollabDirectorState('OFFLINE_SPLIT'));
-    expect(offline.partitionShieldStrength).toBe(1);
+    expect(offline.blastDoorClosure).toBe(1);
     expect(offline.localQueueMode).toBe(1);
+    expect(offline.pendulumPhaseSpread).toBe(1);
+    expect(offline.sha256SealLock).toBe(0);
     expect(offline.convergenceCrownStrength).toBe(0);
 
     const merge = evaluateCollabChoreography(createInitialCollabDirectorState('CRDT_MERGE'));
-    expect(merge.partitionShieldStrength).toBe(0);
+    expect(merge.blastDoorClosure).toBe(0);
     expect(merge.localQueueMode).toBe(0);
+    expect(merge.clockworkGearSpeed).toBeGreaterThan(1.8);
     expect(merge.deltaFlowRate).toBeGreaterThan(coEdit.deltaFlowRate);
     expect(merge.deltaBurstDensity).toBe(1);
     expect(merge.autoHealBurstPulse).toBeGreaterThan(0.8);
@@ -121,6 +128,7 @@ describe('Wave 18 CRDT Live Collaboration Activity Director', () => {
     );
     expect(identical.convergenceCrownStrength).toBe(1);
     expect(identical.convergenceRingGlow).toBe(1);
-    expect(identical.celebrateLevel).toBe(1);
+    expect(identical.sha256SealLock).toBe(1);
+    expect(identical.pendulumPhaseSpread).toBe(0);
   });
 });

@@ -166,7 +166,7 @@ export class LoomAudioFoleyEngine {
   }
 
   /**
-   * Tactile mechanical keystroke / CRDT character-insert optical loom click.
+   * Tactile horological shuttle escapement / CRDT character-delta weave tick.
    */
   public playKeystrokeClick(replicaHint: ReplicaSoundHint = 'SGN', intensity = 1.0): boolean {
     if (this.isSilenced || !this.ctx || !this.masterGain) return false;
@@ -179,7 +179,7 @@ export class LoomAudioFoleyEngine {
     const clampedGain = Math.max(0.15, Math.min(1.0, intensity));
 
     try {
-      // 1. Pitched horological escapement body click
+      // 1. Pitched horological escapement shuttle click
       const osc = ctx.createOscillator();
       const oscGain = ctx.createGain();
       const baseHz = REPLICA_CLICK_HZ[replicaHint] ?? 540;
@@ -196,7 +196,7 @@ export class LoomAudioFoleyEngine {
       osc.start(now);
       osc.stop(now + 0.042);
 
-      // 2. Crisp mechanical keycap transient burst
+      // 2. Crisp brass loom shuttle transient tick
       if (this.noiseBurstBuffer) {
         const src = ctx.createBufferSource();
         src.buffer = this.noiseBurstBuffer;
@@ -223,7 +223,7 @@ export class LoomAudioFoleyEngine {
   }
 
   /**
-   * Subtle damped airlock shutter latch when network links sever (OFFLINE_SPLIT).
+   * Mechanical air-gap blast-door slam & brass gear-tooth latch when network links sever (OFFLINE_SPLIT).
    */
   public playPartitionSever(): boolean {
     if (this.isSilenced || !this.ctx || !this.masterGain) return false;
@@ -234,17 +234,37 @@ export class LoomAudioFoleyEngine {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
-      osc.frequency.setValueAtTime(165, now);
-      osc.frequency.exponentialRampToValueAtTime(64, now + 0.14);
+      osc.frequency.setValueAtTime(175, now);
+      osc.frequency.exponentialRampToValueAtTime(56, now + 0.16);
 
       gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.linearRampToValueAtTime(0.18, now + 0.008);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+      gain.gain.linearRampToValueAtTime(0.2, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
 
       osc.connect(gain);
       gain.connect(this.masterGain);
       osc.start(now);
-      osc.stop(now + 0.21);
+      osc.stop(now + 0.24);
+
+      if (this.noiseBurstBuffer) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBurstBuffer;
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(980, now);
+        bp.Q.setValueAtTime(2.4, now);
+
+        const nGain = ctx.createGain();
+        nGain.gain.setValueAtTime(0.0001, now);
+        nGain.gain.linearRampToValueAtTime(0.11, now + 0.005);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+
+        src.connect(bp);
+        bp.connect(nGain);
+        nGain.connect(this.masterGain);
+        src.start(now);
+        src.stop(now + 0.08);
+      }
       return true;
     } catch {
       return false;

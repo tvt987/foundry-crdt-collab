@@ -15,7 +15,7 @@ Giao diện Studio được chia thành ba vùng chức năng luôn giữ nguyê
    - **Nút Tài Liệu `DOCS & TECH` / `TÀI LIỆU`**: Mở trình đọc tài liệu kỹ thuật tích hợp 4 tab, đồng thời tự động tạm dừng WebGL nền (`tvt:pause-bg-webgl`) để tiết kiệm 100% GPU khi đọc.
    - **Nút `?`**: Bật/tắt bảng tra cứu phím tắt nhanh.
 2. **Khu Vực Sân Khấu Chính Phía Trên (`hero-stage-grid`)**:
-   - **Bên trái (`ChronologyLoomStage3D`)**: Sân khấu 3D Khung Dệt Nhân Quả 3 làn (`SGN`, `TYO`, `SFO`) kết hợp hai kỹ sư 3D Minh & Elena.
+   - **Bên trái (`ChronologyLoomStage3D`)**: Sân khấu 3D Khung Dệt Nhân Quả 3 làn (`SGN`, `TYO`, `SFO`) kết hợp cặp con thoi dệt đồng thau tự hành (`Replica-A` & `Replica-B`), cửa chống nổ phân vùng mạng và cầu quả lắc đồng hồ `Vector-Clock` + bộ hồi `SHA-256`.
    - **Bên phải (`hero-command-rail`)**: Thanh điều khiển phân vùng/hàn gắn, trạm soạn thảo trực tiếp 3 bản sao và bảng thanh tra `HLC / Vector-Clock`.
 3. **5 Phòng Thí Nghiệm Kiểm Chứng Phía Dưới (`WorkbenchDeepLabs`)**: Tải trễ có kiểm soát (+200ms theo Rule 5) gồm `01 Spatial Arena`, `02 RGA & GC Lab`, `03 SEC 6-Perm Proof`, `04 Merkle Delta`, `05 Move-Tree CRDT` và nút xuất `A4 PROOF BRIEF`.
 
@@ -35,31 +35,33 @@ Thanh góc trên bên trái khung 3D cung cấp nhãn đo FPS thống nhất (`6
 
 | Nút / Button | Tác dụng trực quan / Visual Purpose |
 | :--- | :--- |
-| **`LOOM HERO` / `TOÀN CẢNH`** | Góc toàn cảnh 3/4 nhìn trọn 3 làn `SGN / TYO / SFO`, Minh (trái), Elena (phải) và vòng SEC trung tâm |
-| **`SHUTTER MACRO` / `CẬN CỬA NGẮT`** | Cận cảnh cửa phân vùng đỏ son (`AirlockGateShockwaveGLSL`) và các khối tinh thể HLC giữa các làn |
-| **`MERGE BRIDGE` / `CẦU HỘI TỤ`** | Phóng sát 3 trụ State-Root Monolith với vòng gimbal đồng hồ và 3 vòm Gossip màu ngọc lục bảo |
+| **`LOOM HERO` / `TOÀN CẢNH`** | Góc toàn cảnh 3/4 nhìn trọn 3 làn `SGN / TYO / SFO`, cặp con thoi đồng thau `Replica-A / Replica-B`, cửa chống nổ trung tâm và cầu quả lắc `Vector-Clock` |
+| **`BLAST-DOOR` / `CỬA PHÂN VÙNG`** | Cận cảnh cửa chống nổ phân vùng cơ khí (`Air-Gap Isolation Gate`), cặp bánh răng truyền động và quả lắc `Vector-Clock` |
+| **`MERGE BRIDGE` / `CẦU HỘI TỤ`** | Phóng sát 3 trụ State-Root Monolith với vòng gimbal đồng hồ, con thoi `Replica-B` và 3 vòm Gossip màu ngọc lục bảo |
 | **`TOP-DOWN` / `NHÌN TRÊN`** | Góc chiếu bằng nhìn rõ trục thời gian Lamport, dây bện nhân quả và 3 làn song song |
 | **`CUTAWAY VAULT` / `MẶT CẮT HẦM`** | Kích hoạt shader `SectionCutawayGLSL` mở cửa sổ cắt viền đồng thau trên mặt bàn titan, soi trực tiếp 27 tinh thể bia mộ bên dưới và thanh quét `Stability Horizon` |
 
 ### 2.3. Tương Tác Nhấn Trực Tiếp Vào Vật Thể 3D (Direct 3D Click-to-Mutate)
 Hệ thống Raycaster cho phép bạn nhấn chuột trực tiếp (di chuyển chuột dưới 6px) vào các thành phần 3D:
 - **Nhấn vào bất kỳ khối tinh thể HLC nào**: Khóa vòng vàng xoay (`selectionHalo`) quanh thao tác đó, đồng thời hiển thị đầy đủ `opId`, `kind`, `HLC` (`physicalMs:logical:replicaId`), `VectorClock` và `parentOpIds` trên thẻ **HLC / Vector-Clock Inspector** bên phải.
-- **Nhấn vào trụ State-Root Monolith hoặc trạm làm việc 3D của Minh / Elena**: Chuyển ngay trạm bản sao đang chọn (`SGN`, `TYO`, hoặc `SFO`) trên thanh điều khiển bên phải.
-- **Nhấn vào Cửa Phân Vùng (Partition Shutter)**: Đóng/mở ngay lập tức trạng thái phân vùng mạng (`SEVER LINKS` <-> `HEAL & MERGE`).
+- **Nhấn vào trụ State-Root Monolith hoặc giàn Con Thoi Dệt `Replica-A` / `Replica-B`**: Chuyển ngay trạm bản sao đang chọn (`SGN`, `TYO`, hoặc `SFO`) trên thanh điều khiển bên phải.
+- **Nhấn vào Cửa Chống Nổ Phân Vùng (`Air-Gap Blast-Doors`) hoặc Cửa Làn (`Partition Shutter`)**: Đóng/mở ngay lập tức trạng thái phân vùng mạng (`SEVER LINKS` <-> `HEAL & MERGE`).
 
 ---
 
-## 3. Vũ Điệu Living World 4 Pha (CRDT Live Collaboration Director)
+## 3. Vũ Điệu Cơ Khí 4 Pha, Tham Quan 4 Điểm Nhấn & Âm Thanh Thủ Tục
 
-Thanh **`LIVE COLLAB` / `ĐỒNG TÁC TRỰC TIẾP`** nằm ở đáy khung 3D điều khiển đồng thời cả mô phỏng CRDT thật lẫn hoạt ảnh hai kỹ sư Minh (SG) & Elena (EU):
+Thanh **`LOOM AUTOMATA` / `CƠ KHÍ KHUNG DỆT`** nằm ở đáy khung 3D điều khiển đồng thời cả cụm CRDT thực, 3 cụm cơ khí đồng hồ Thụy Sĩ, chế độ **Guided Camera Tour (4 điểm dừng)** và **Procedural Web Audio Foley** (tắt mặc định):
 
-| Pha / Phase | Trạng thái mạng & hoạt ảnh 3D | Thao tác thực hiện trên cụm CRDT |
+| Pha / Phase | Hoạt ảnh cơ khí 3D | Thao tác thực hiện trên cụm CRDT |
 | :--- | :--- | :--- |
-| **`01 Co-Editing`** (`Đồng Soạn Thảo 2 Châu Lục`) | Minh và Elena gõ song song; 48 gói delta lục lam & vàng bay dọc 6 đường cong Bezier vào vòng SEC trung tâm | Nếu cụm đang bị ngắt mạng, tự động hàn gắn về lưới thông suốt (`FULL MESH`) |
-| **`02 Offline Split`** (`Chỉnh Sửa Ngoại Tuyến`) | Cửa phân vùng đỏ son trên khung dệt và rào chắn hổ phách `OFFLINE PARTITION // 0ms LOCAL` dựng lên; các gói delta chuyển sang quỹ đạo hàng đợi cục bộ 0ms trên mỗi bàn | Ngắt toàn bộ liên kết giữa `SGN`, `TYO`, `SFO` và (khi nhấn thủ công) kích hoạt bão chỉnh sửa đồng thời (`runConcurrentEditStorm(true)`) |
-| **`03 CRDT Merge`** (`Hợp Nhất Không Xung Đột`) | Rào chắn hạ xuống; xung sóng auto-heal bung rộng từ tâm; mật độ gói delta tăng tối đa (`1.55x`) đan xen hòa sắc sang ngọc lục bảo | Hợp nhất chống entropy giữa các bản sao, thu về trạng thái đồng nhất không mất dữ liệu |
-| **`04 Bit-Identical`** (`Hội Tụ Đồng Nhất 100%`) | Vương miện ngọc lục bảo nối thẳng hai bàn kính; cả hai bàn và vòng trung tâm phát sáng xanh ngọc; Minh và Elena ngẩng nhìn trung tâm và giơ tay xác nhận | Khóa 3 bản sao ở mã băm SHA-256 giống hệt từng bit |
+| **`01 Loom Weaving`** (`Dệt Khung Song Song`) | Con thoi `Replica-A` (chàm/vàng) & `Replica-B` (ngọc lục bảo/đồng thau) trượt nhịp nhàng trên cặp ray nâng cao; kim laser sợi quang quét làn DAG; 48 gói delta bay qua cổng mở | Nếu cụm đang bị ngắt mạng, tự động hàn gắn về lưới thông suốt (`FULL MESH`) |
+| **`02 Blast-Door Split`** (`Sập Cửa Phân Vùng`) | Cửa chống nổ phân vùng sập kín bằng khớp răng đồng thau với vạch cảnh báo hổ phách-đỏ; cặp quả lắc `Vector-Clock` dao động lệch pha rõ rệt trong sắc hổ phách; gói delta dội về cuộn cục bộ 0ms | Ngắt toàn bộ liên kết giữa `SGN`, `TYO`, `SFO` và (khi nhấn thủ công) kích hoạt bão chỉnh sửa đồng thời (`runConcurrentEditStorm(true)`) |
+| **`03 CRDT Merge`** (`Hợp Nhất CRDT`) | Cửa chống nổ rút mở hai bên cùng xung cầu quang học ngọc lục bảo; 14 bánh răng đồng hồ tăng tốc (`2.15x`); luồng delta mật độ cực đại đan xen không mất dữ liệu | Hợp nhất chống entropy giữa các bản sao, thu về trạng thái đồng nhất không xung đột |
+| **`04 SHA-256 Lock`** (`Khóa SHA-256`) | Cặp quả lắc `Vector-Clock` khóa đồng pha ngọc lục bảo tuyệt đối; Ấn Chứng `Identical SHA-256 Seal` nâng cao phát sáng cùng vòm hội tụ nối liền hai giàn con thoi | Khóa 3 bản sao ở mã băm SHA-256 giống hệt từng bit |
 | **`AUTO-CYCLE` / `TỰ ĐỘNG`** | Tự động luân chuyển tuần hoàn qua cả 4 pha mỗi **5.5 giây** (dừng ngay khi nhấn thủ công pha bất kỳ hoặc nhấn `Space`) | Minh họa khép kín vòng đời Local-First Split-Brain -> Convergence |
+| **`Tour` / `Tham Quan`** | Trình chiếu 4 điểm camera C2 smoothstep: `01 Con Thoi & Cầu Quả Lắc` -> `02 Cửa Chống Nổ` -> `03 Cầu Hợp Nhất` -> `04 Ấn Chứng SHA-256` (kéo chuột để thoát mượt) | Tự động đồng bộ pha CRDT tương ứng với từng góc quay |
+| **`Sound: OFF / ON`** | Âm thanh cơ khí Web Audio sinh 100% theo thủ tục (nhịp con thoi đồng hồ, tiếng sập cửa chống nổ, xung hợp nhất, hợp âm Dmaj9 khi khóa SHA-256); tắt mặc định | Tự động tắt tiếng khi mở Tài Liệu (`tvt:pause-bg-webgl`), ẩn tab hoặc tạm dừng cảnh 3D |
 
 ---
 

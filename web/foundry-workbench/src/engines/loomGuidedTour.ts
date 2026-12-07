@@ -1,10 +1,10 @@
 import type { CollabActivityPhaseId } from './collabActivityDirector';
 
 export type TourStopId =
-  | 'ARCHITECT_CONSOLE'
-  | 'CHRONOLOGY_LOOM'
-  | 'MERGE_BRIDGE'
-  | 'STUDIO_OVERVIEW';
+  | 'LOOM_SHUTTLES'
+  | 'PARTITION_BLAST_DOORS'
+  | 'MERGE_ESCAPEMENT'
+  | 'CONVERGENCE_SEAL';
 
 export type Vec3Tuple = readonly [number, number, number];
 export type MutableVec3Tuple = [number, number, number];
@@ -51,69 +51,77 @@ export interface LoomTourAdvanceResult {
 
 export const LOOM_TOUR_STOPS: readonly LoomTourStop[] = [
   {
-    id: 'ARCHITECT_CONSOLE',
+    id: 'LOOM_SHUTTLES',
     index: 0,
     stepTag: '01',
-    titleEn: 'Distributed Sync Architect & Loom Console',
-    titleVi: 'Kiến Trúc Sư Đồng Bộ & Bàn Khung Dệt',
-    shortEn: 'Architect & Console',
-    shortVi: 'Kiến Trúc Sư',
-    subtitleEn: 'Architect Minh (SG) streams 0ms local-first RGA deltas into the optical loom',
-    subtitleVi: 'Kiến trúc sư Minh (SG) phát luồng delta RGA 0ms cục bộ vào khung dệt quang học',
+    titleEn: 'Twin Brass Weaving Shuttles & Vector-Clock Bridge',
+    titleVi: 'Cặp Con Thoi Đồng Thau & Cầu Quả Lắc Vector-Clock',
+    shortEn: 'Shuttles & Bridge',
+    shortVi: 'Con Thoi & Cầu',
+    subtitleEn:
+      'Autonomous Replica-A & Replica-B brass weaving shuttles stream RGA/LWW deltas beneath the Vector-Clock pendulum bridge',
+    subtitleVi:
+      'Cặp con thoi đồng thau Replica-A & Replica-B dệt song song gói delta RGA/LWW dưới cầu quả lắc Vector-Clock',
     syncedPhase: 'CO_EDITING',
-    cameraPos: [-3.85, 4.15, 10.65],
-    cameraTarget: [-5.45, 2.02, 1.55],
+    cameraPos: [-1.85, 5.85, 19.4],
+    cameraTarget: [0.15, 2.35, -0.15],
     glideDurationSec: 1.05,
     dwellDurationSec: 5.2,
     orbitDriftRad: 0.045,
   },
   {
-    id: 'CHRONOLOGY_LOOM',
+    id: 'PARTITION_BLAST_DOORS',
     index: 1,
     stepTag: '02',
-    titleEn: 'RGA/Yjs Chronology Loom & Vector Clocks',
-    titleVi: 'Khung Dệt Nhân Quả RGA & Vector Clock',
-    shortEn: 'Chronology Loom',
-    shortVi: 'Khung Dệt RGA',
-    subtitleEn: 'Three causal HLC lanes & Vector-Clock SEC Nexus remain live under split-brain',
-    subtitleVi: 'Ba làn nhân quả HLC và lõi SEC Vector-Clock vận hành độc lập khi phân vùng',
+    titleEn: 'Network-Partition Blast-Doors & Clock Drift',
+    titleVi: 'Cửa Chống Nổ Phân Vùng & Lệch Pha Quả Lắc',
+    shortEn: 'Blast-Doors',
+    shortVi: 'Cửa Phân Vùng',
+    subtitleEn:
+      'Mechanical air-gap blast-doors slam shut across the gossip bridge while Vector-Clock pendulums swing out-of-phase in amber',
+    subtitleVi:
+      'Cửa chống nổ cách ly cơ khí sập kín cầu gossip trong khi cặp quả lắc Vector-Clock dao động lệch pha hổ phách',
     syncedPhase: 'OFFLINE_SPLIT',
-    cameraPos: [-2.85, 5.15, 11.8],
-    cameraTarget: [0.15, 1.85, 0.25],
+    cameraPos: [2.1, 4.4, 9.8],
+    cameraTarget: [0.15, 3.05, -0.55],
     glideDurationSec: 1.45,
     dwellDurationSec: 5.2,
     orbitDriftRad: 0.05,
   },
   {
-    id: 'MERGE_BRIDGE',
+    id: 'MERGE_ESCAPEMENT',
     index: 2,
     stepTag: '03',
-    titleEn: 'Network Partition & Conflict-Free Merge Bridge',
-    titleVi: 'Cầu Hợp Nhất Gossip & Trạm Hội Tụ EU',
+    titleEn: 'Optical Bridge Surge & Deterministic CRDT Merge',
+    titleVi: 'Xung Cầu Quang Học & Hợp Nhất CRDT Xác Định',
     shortEn: 'Merge Bridge',
     shortVi: 'Cầu Hợp Nhất',
-    subtitleEn: 'Gossip anti-entropy arches interleave Lead Elena (EU) & SG deltas with zero loss',
-    subtitleVi: 'Vòng cung Gossip anti-entropy đan xen gói delta trạm EU và SG không mất dữ liệu',
+    subtitleEn:
+      'Blast-doors retract with an emerald optical bridge surge as Replica-A & Replica-B delta threads interleave with zero loss',
+    subtitleVi:
+      'Cửa cách ly mở rộng cùng xung quang học ngọc lục bảo khi luồng delta Replica-A & Replica-B đan xen không mất dữ liệu',
     syncedPhase: 'CRDT_MERGE',
-    cameraPos: [9.8, 4.65, 10.8],
-    cameraTarget: [5.55, 2.05, 0.95],
+    cameraPos: [9.4, 4.75, 11.4],
+    cameraTarget: [3.1, 2.35, -0.2],
     glideDurationSec: 1.5,
     dwellDurationSec: 5.2,
     orbitDriftRad: -0.045,
   },
   {
-    id: 'STUDIO_OVERVIEW',
+    id: 'CONVERGENCE_SEAL',
     index: 3,
     stepTag: '04',
-    titleEn: 'Full CRDT Loom Studio Overview',
-    titleVi: 'Toàn Cảnh Studio Khung Dệt CRDT',
-    shortEn: 'Studio Overview',
-    shortVi: 'Toàn Cảnh Studio',
-    subtitleEn: 'Bit-identical SHA-256 convergence locks all continents beneath the emerald SEC crown',
-    subtitleVi: 'Hội tụ đồng nhất SHA-256 khóa toàn cụm liên châu lục dưới vương miện SEC ngọc lục bảo',
+    titleEn: 'Harmonic Pendulum Lock & Identical SHA-256 Seal',
+    titleVi: 'Khóa Đồng Bộ Quả Lắc & Ấn Chứng SHA-256',
+    shortEn: 'SHA-256 Seal',
+    shortVi: 'Ấn Chứng SHA-256',
+    subtitleEn:
+      'Vector-Clock pendulums lock in emerald synchrony beneath the crowning Identical SHA-256 Seal uniting all three replicas',
+    subtitleVi:
+      'Cặp quả lắc Vector-Clock khóa đồng pha ngọc lục bảo dưới ấn chứng SHA-256 đồng nhất toàn cụm ba bản sao',
     syncedPhase: 'BIT_IDENTICAL',
-    cameraPos: [0.15, 7.2, 20.2],
-    cameraTarget: [0.15, 1.72, 0.45],
+    cameraPos: [0.15, 7.2, 20.6],
+    cameraTarget: [0.15, 2.05, 0.25],
     glideDurationSec: 1.55,
     dwellDurationSec: 5.5,
     orbitDriftRad: 0.035,

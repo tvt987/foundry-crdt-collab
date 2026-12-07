@@ -36,30 +36,44 @@ describe('Wave 18 Standalone Project Documentation Dossier (4 Separate Markdown 
     }
   });
 
-  it('grounds all 4 docs in real foundry-crdt-collab engines, actors, shaders, stack versions, and security guards', () => {
+  it('grounds all 4 docs in real foundry-crdt-collab engines, horological automata, shaders, stack versions, and zero cartoon humans', () => {
     const [overview, guide, arch, skills] = PROJECT_DOCS_CATALOG.map((d) => d.markdown);
+
+    // Zero human-avatar remnants across all 4 standalone markdown docs
+    const forbiddenHumanDocRe =
+      /Architect Minh|Lead Elena|livingCollabActors|hai kỹ sư 3D|bàn kính nổi/i;
+    for (const doc of PROJECT_DOCS_CATALOG) {
+      expect(forbiddenHumanDocRe.test(doc.markdown), `Legacy human reference in ${doc.filePath}`).toBe(
+        false,
+      );
+    }
 
     // 01 Project Overview
     expect(overview).toContain('YATA/RGA');
     expect(overview).toContain('LWW-Element-Set');
     expect(overview).toContain('Kleppmann');
-    expect(overview).toContain('Architect Minh');
-    expect(overview).toContain('Lead Elena');
+    expect(overview).toContain('Replica-A');
+    expect(overview).toContain('Replica-B');
+    expect(overview).toContain('Air-Gap Isolation Gate');
+    expect(overview).toContain('Vector-Clock Pendulum Arms');
+    expect(overview).toContain('Identical SHA-256 Seal');
     expect(overview).toContain('ROI');
 
     // 02 User Guide
     expect(guide).toContain('LOOM HERO');
     expect(guide).toContain('CUTAWAY VAULT');
-    expect(guide).toContain('01 Co-Editing');
-    expect(guide).toContain('02 Offline Split');
+    expect(guide).toContain('01 Loom Weaving');
+    expect(guide).toContain('02 Blast-Door Split');
     expect(guide).toContain('03 CRDT Merge');
-    expect(guide).toContain('04 Bit-Identical');
+    expect(guide).toContain('04 SHA-256 Lock');
     expect(guide).toContain('Ctrl');
 
     // 03 Tech Stack & Architecture
     expect(arch).toContain('18.3.1');
     expect(arch).toContain('0.172.0');
     expect(arch).toContain('.NET 10');
+    expect(arch).toContain('horologicalLoomAutomata');
+    expect(arch).toContain('clockworkGears');
     expect(arch).toContain('AirlockGateShockwaveGLSL');
     expect(arch).toContain('SectionCutawayGLSL');
     expect(arch).toContain('0 PointLights');

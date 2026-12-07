@@ -43,9 +43,10 @@ foundry-crdt-collab/
 |   '-- tests/FoundryCrdt.Tests/         # 7 tệp xUnit kiểm thử lõi, API, Chaos WAN & Golden Parity
 '-- web/foundry-workbench/
     |-- docs/                            # 4 tệp Markdown độc lập nạp trực tiếp qua Vite ?raw
-    |-- src/engines/                     # crdtEngine, deltaAntiEntropyEngine, moveTreeEngine, sha256, collabActivityDirector
+    |-- src/engines/                     # crdtEngine, deltaAntiEntropyEngine, moveTreeEngine, sha256,
+    |                                    # collabActivityDirector, loomGuidedTour, loomAudioFoley
     |-- src/graphics/                    # studioStageRuntime, foundryShaders, proceduralPbrFoundry, proceduralPmrem,
-    |                                    # livingCollabActors, clientPerfTelemetryGuard, wave11GraphicsAndPerf.test.ts
+    |                                    # horologicalLoomAutomata, clientPerfTelemetryGuard, wave11GraphicsAndPerf.test.ts
     |-- src/components/                  # ChronologyLoomStage3D, WorkbenchDeepLabs, 5 Deep Labs, ProjectDocsDrawer
     |-- src/docs/                        # markdown.d.ts + projectDocsCatalog.ts (bộ phân tích Markdown AST thuần)
     '-- src/utils/                       # convergenceReportPdf.ts (%PDF-1.4), studioMotion.ts
@@ -93,13 +94,14 @@ Mỗi shader đều gắn thẻ kiểm toán `userData.tvtCustomShader` (6 biế
 - **World-Space Box UVs & `DisposableRegistry`**: Hàm `applyWorldSpaceBoxUvs` chuẩn hóa tỉ lệ vân vật liệu đồng đều trên mọi mặt hộp; mọi geometry, material và texture đều được đăng ký vào `DisposableRegistry` để thu hồi 100% VRAM khi unmount.
 - **Dual Pre-Baked PMREM IBL (`DualStudioPmremRig`)**: Nướng sẵn một lần duy nhất hai bản đồ môi trường `ClinicalDaylightPMREM` và `ObsidianLabPMREM`, kiểm tra cờ dirty khi chuyển theme để tuyệt đối không bao giờ tính toán lại `scene.environment` trong vòng `rAF`.
 
-### 4.3. Kiến Trúc Tối Ưu Draw Call & Living World (`livingCollabActors.ts`)
+### 4.3. Kiến Trúc Tối Ưu Draw Call & Cơ Khí Khung Dệt Đồng Hồ (`horologicalLoomAutomata.ts`)
 - **Gom Lô `InstancedMesh` Toàn Diện**:
   - `prismInstanced` (96 khối tinh thể HLC tiện `LatheGeometry` 12 cạnh) + `stemInstanced` (96 trụ đồng tiếp đất)
   - `tombInstanced` (36 khoang bia mộ trong hầm) + `vaultRibs` (4 sườn đồng) + `perimeterRails` (2 ray viền) + `caliperInstanced` (7 chốt vàng) + `stanchionsInst` (12 chân đỡ làn)
-  - `packetInstanced` (48 gói delta lục lam/vàng của Minh & Elena) + `tickPips` (8 vạch Vector Clock trên vòng SEC)
+  - `clockworkGears` (14 bánh răng đồng hồ 12 răng có nan hở `ExtrudeGeometry` quay ngược chiều đồng bộ trên cầu đo lường, cửa chống nổ và hai ray con thoi — chỉ tốn đúng 1 draw call!)
+  - `packetInstanced` (48 gói delta quang học từ cặp con thoi `Replica-A` & `Replica-B`) + `tickPips` (8 vạch Vector Clock trên bộ hồi SHA-256)
   - `causalBraids` (1 đối tượng `LineSegments` duy nhất cho toàn bộ cung nối nhân quả)
-- **Zero Per-Frame Allocations**: Mọi biến tạm (`scratchDummy`, `scratchStreamPos`, `scratchOrbitPos`, `scratchCol`, `scratchCurve`) được cấp phát sẵn một lần ngoài vòng lặp `tick()` để triệt tiêu rác Garbage Collector trên luồng chính.
+- **Zero Per-Frame Allocations**: Mọi biến tạm (`scratchDummy`, `scratchStreamPos`, `scratchOrbitPos`, `scratchCol`, `scratchQuat`, `scratchMat4`, `scratchCurve`) được cấp phát sẵn một lần ngoài vòng lặp `tick()` để triệt tiêu rác Garbage Collector trên luồng chính.
 
 ---
 

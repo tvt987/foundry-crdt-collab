@@ -23,6 +23,13 @@ import {
   stopLoomTour,
 } from './loomGuidedTour';
 import { LoomAudioFoleyEngine } from './loomAudioFoley';
+import { createHorologicalLoomAutomata } from '../graphics/horologicalLoomAutomata';
+import { DisposableRegistry } from '../graphics/proceduralPbrFoundry';
+import {
+  COLLAB_PHASE_ORDER,
+  createInitialCollabDirectorState,
+  evaluateCollabChoreography,
+} from './collabActivityDirector';
 
 const PROD_SOURCE_FILES = import.meta.glob<string>(
   [
@@ -428,5 +435,67 @@ describe('Wave 19G Opt-In Procedural Web Audio CRDT Loom Studio Foley', () => {
     expect(foley.playKeystrokeClick('TYO')).toBe(false);
     expect(foley.playConvergenceChord()).toBe(false);
     expect(() => foley.dispose()).not.toThrow();
+  });
+});
+
+describe('Wave 21D Non-Human Horological Jacquard Loom Automata & Zero-Human Regression Guard', () => {
+  it('contains zero cartoon human figures, meshes, or Minh/Elena references in production sources', () => {
+    const entries = Object.entries(PROD_SOURCE_FILES);
+    const forbiddenHumanRe =
+      /Architect Minh|Lead Elena|\bminhTypingTempo\b|\belenaTypingTempo\b|buildSculptedCollaboratorStation|livingCollabActors|hairCapGeo|scleraMat|blazerMat|\bhumanGroup\b|ARCHITECT_CONSOLE/i;
+    for (const [file, raw] of entries) {
+      expect(forbiddenHumanRe.test(raw), `Legacy human reference found in ${file}`).toBe(false);
+    }
+  });
+
+  it('frames Twin Brass Weaving Shuttles & Vector-Clock Bridge on Guided Tour Stop 01', () => {
+    const stop01 = LOOM_TOUR_STOPS[0];
+    expect(stop01.id).toBe('LOOM_SHUTTLES');
+    expect(stop01.titleEn).toContain('Shuttles');
+    expect(stop01.titleEn).toContain('Vector-Clock');
+    expect(stop01.titleVi).toContain('Con Thoi');
+    expect(stop01.titleVi).toContain('Vector-Clock');
+    expect(stop01.syncedPhase).toBe('CO_EDITING');
+  });
+
+  it('constructs Twin Shuttles, Partition Blast-Doors, Pendulum Arms, and InstancedMesh Clockwork Gears and disposes cleanly', () => {
+    const reg = new DisposableRegistry();
+    const titaniumMat = reg.track(new THREE.MeshStandardMaterial({ color: '#94a3b8' }));
+    const bronzeMat = reg.track(new THREE.MeshStandardMaterial({ color: '#a16207' }));
+    const goldMat = reg.track(new THREE.MeshStandardMaterial({ color: '#d4a052' }));
+    const obsidianMat = reg.track(new THREE.MeshStandardMaterial({ color: '#0f172a' }));
+
+    const rig = createHorologicalLoomAutomata({
+      registry: reg,
+      isSoftware: true,
+      titaniumMat,
+      bronzeMat,
+      goldMat,
+      obsidianMat,
+    });
+
+    expect(rig.metadata.shuttleNames).toHaveLength(2);
+    expect(rig.metadata.clockworkGearCount).toBeGreaterThanOrEqual(12);
+    expect(rig.metadata.deltaPacketCount).toBe(48);
+    expect(rig.metadata.hasPartitionBlastDoors).toBe(true);
+    expect(rig.metadata.hasVectorClockPendulums).toBe(true);
+    expect(rig.metadata.hasSha256Seal).toBe(true);
+    expect(rig.clickableActors).toHaveLength(3);
+
+    // Step animation smoothly through all 4 choreography phases in both lighting themes
+    COLLAB_PHASE_ORDER.forEach((phaseId, idx) => {
+      const targets = evaluateCollabChoreography(createInitialCollabDirectorState(phaseId));
+      expect(() =>
+        rig.update(0.016, 1.2 + idx * 2.5, targets, {
+          isDark: idx % 2 === 1,
+          converged: phaseId === 'BIT_IDENTICAL',
+          healBurst: phaseId === 'CRDT_MERGE' ? 0.9 : 0,
+        }),
+      ).not.toThrow();
+    });
+
+    expect(reg.count).toBeGreaterThan(20);
+    reg.disposeAll();
+    expect(reg.count).toBe(0);
   });
 });

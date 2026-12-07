@@ -22,7 +22,7 @@ import {
   createStudioCycloramaMaterial,
 } from '../graphics/foundryShaders';
 import { StudioStageRuntime, dampFactor } from '../graphics/studioStageRuntime';
-import { createLivingCollabActors } from '../graphics/livingCollabActors';
+import { createHorologicalLoomAutomata } from '../graphics/horologicalLoomAutomata';
 import {
   COLLAB_PHASES,
   COLLAB_PHASE_ORDER,
@@ -88,10 +88,10 @@ const CAMERA_PRESETS: Record<
   CameraPreset,
   { readonly pos: readonly [number, number, number]; readonly target: readonly [number, number, number] }
 > = {
-  HERO: { pos: [0.15, 7.2, 20.2], target: [0.15, 1.72, 0.45] },
-  SHUTTER_MACRO: { pos: [-4.4, 3.2, 7.2], target: [0.5, 1.15, -0.2] },
-  MERGE_BRIDGE: { pos: [10.8, 4.4, 8.0], target: [4.9, 1.65, 0.0] },
-  TOP_DOWN: { pos: [0.15, 20.6, 2.2], target: [0.15, 0.2, 0.3] },
+  HERO: { pos: [0.15, 7.3, 20.6], target: [0.15, 2.05, 0.25] },
+  SHUTTER_MACRO: { pos: [2.1, 4.4, 9.8], target: [0.15, 3.05, -0.55] },
+  MERGE_BRIDGE: { pos: [10.4, 4.75, 9.2], target: [4.2, 2.15, -0.15] },
+  TOP_DOWN: { pos: [0.15, 21.0, 2.2], target: [0.15, 0.2, 0.2] },
 };
 
 const MAX_PRISM_INSTANCES = 96;
@@ -1021,9 +1021,10 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
     gossipGroup.add(mergeDisk);
 
     // -----------------------------------------------------------------------
-    // 7. Wave 18 Living World: Distributed Collaborator Avatars, Delta Arcs & SEC Halo
+    // 7. Horological Jacquard Chronology-Loom Automata:
+    //    Twin Brass Weaving Shuttles, Partition Blast-Doors & Vector-Clock Pendulums
     // -----------------------------------------------------------------------
-    const livingActors = createLivingCollabActors({
+    const loomAutomata = createHorologicalLoomAutomata({
       registry: reg,
       isSoftware: isSw,
       titaniumMat,
@@ -1031,7 +1032,7 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
       goldMat,
       obsidianMat,
     });
-    scene.add(livingActors.root);
+    scene.add(loomAutomata.root);
 
     // -----------------------------------------------------------------------
     // Data Sync (Outside rAF — Zero Per-Frame Allocations!)
@@ -1296,12 +1297,16 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
       }
 
       const actorHits = raycaster.intersectObjects(
-        livingActors.clickableActors as THREE.Object3D[],
+        loomAutomata.clickableActors as THREE.Object3D[],
         true,
       );
       if (actorHits.length > 0) {
         let cursor: THREE.Object3D | null = actorHits[0].object;
         while (cursor) {
+          if (cursor.userData?.isPartitionGate === true) {
+            callbacksRef.current.onTogglePartition();
+            return;
+          }
           const rId = cursor.userData?.replicaId as string | undefined;
           if (rId) {
             callbacksRef.current.onSelectReplica(rId);
@@ -1486,22 +1491,23 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
         selectionHalo.rotation.x = Math.PI * 0.32 + Math.sin(elapsedSec * 2.0) * 0.15;
       }
 
-      // Wave 18 Living World Choreography Update
+      // Horological Loom Automata Choreography Update
       const prevPhase = directorRef.current.phase;
       directorRef.current = advanceCollabDirector(directorRef.current, dt, isPausedRef.current);
       if (directorRef.current.phase !== prevPhase) {
         callbacksRef.current.onCollabPhaseChange(directorRef.current.phase, 'auto');
       }
       const collabTargets = evaluateCollabChoreography(directorRef.current);
-      livingActors.update(dt, elapsedSec, collabTargets, {
+      loomAutomata.update(dt, elapsedSec, collabTargets, {
         isDark: lightingRef.current === 'obsidian',
         converged: snap.converged,
         healBurst: healBurstRef.current,
       });
 
-      // Wave 19G: Subtle ambient mechanical loom keystroke cadence when audio foley is opted-in
+      // Opt-in Procedural Web Audio: subtle horological weaving-shuttle escapement cadence
       if (audioRef.current && audioRef.current.isEnabled && !audioRef.current.isSilenced && dt > 0) {
-        ambientTickAccumRef.current += dt * Math.max(0.4, collabTargets.minhTypingTempo);
+        const shuttleTempo = Math.max(collabTargets.shuttleATempo, collabTargets.shuttleBTempo);
+        ambientTickAccumRef.current += dt * Math.max(0.4, shuttleTempo);
         if (ambientTickAccumRef.current >= 1.65) {
           ambientTickAccumRef.current = 0;
           const hint = Math.floor(elapsedSec) % 2 === 0 ? 'SGN' : 'SFO';
@@ -1583,11 +1589,15 @@ export const ChronologyLoomStage3D: React.FC<ChronologyLoomStage3DProps> = ({
         </div>
       )}
 
-      {/* Wave 18 + 19G Compact CRDT Live Collaboration, Tour & Audio Bar */}
+      {/* Compact Horological Loom Choreography, Tour & Audio Bar */}
       <div
         className="stage-collab-bar"
         role="toolbar"
-        aria-label={locale === 'VI' ? 'Điều phối hoạt động đồng tác CRDT 3D' : 'CRDT Live Collaboration Director'}
+        aria-label={
+          locale === 'VI'
+            ? 'Điều phối cơ khí Khung Dệt CRDT 3D'
+            : 'CRDT Horological Loom Choreography Director'
+        }
       >
         <span className="collab-bar-kicker">
           <span
